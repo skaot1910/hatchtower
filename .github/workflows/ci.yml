@@ -49,3 +49,23 @@ jobs:
           ruff check app tests --select F,E9 --per-file-ignores "tests/*:F811"
       - name: shellcheck
         run: shellcheck -S warning installer/get.sh installer/install.sh installer/hatchtower proxmox/install.sh tools/release.sh
+
+  e2e:
+    name: E2E (browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            app/requirements.txt
+            tests/requirements.txt
+            tests/e2e/requirements.txt
+      - name: Pakete und Browser installieren
+        run: |
+          pip install -r app/requirements.txt -r tests/requirements.txt -r tests/e2e/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Browser-Tests gegen das nachgebildete Panel
+        run: HATCHTOWER_E2E=1 python -m pytest tests/e2e -q

@@ -18,6 +18,10 @@ from types import SimpleNamespace
 
 import pytest
 
+# End-to-end tests (tests/e2e) need a browser and run only on request: HATCHTOWER_E2E=1 pytest tests/e2e
+if not os.environ.get("HATCHTOWER_E2E"):
+    collect_ignore = ["e2e"]
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
