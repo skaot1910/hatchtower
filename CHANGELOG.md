@@ -3,6 +3,13 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## Unreleased
+
+- End-to-end browser tests (Playwright) for sign-in, overview, console, power, files, the simple view and the admin
+  pages; they run in CI against a stand-in panel and can be pointed at a real installation
+- Code structure: the routes of `main.py` are split into modules by area and `app.js` into `static/js/` – no
+  change in behaviour
+
 ## 0.43.2-pre.1 – 2026-11-23
 
 - Password reset and e-mail confirmation links are now checked and used up in one atomic step, so two simultaneous
