@@ -33,7 +33,7 @@ os.environ["HATCHTOWER_DATA_DIR"] = str(_TMP / "unused")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from hatchtower import accounts, backups, db, main, permissions, security, setup  # noqa: E402
+from hatchtower import accounts, backups, db, main, permissions, routes_servers, security, setup  # noqa: E402
 from hatchtower.ptero import READ_METHODS, AdminKeyMissing, PteroClient, PteroError, ReadOnlyViolation  # noqa: E402
 
 PASSWORD = "Sehr-Langes-Passwort-123"
@@ -298,14 +298,14 @@ def world(monkeypatch, tmp_path) -> World:
     main.app.state.updates = FakeUpdates()
     main.app.state.statusfeed = SimpleNamespace(last_ok={}, last_error={}, request_update=noop, remove=noop)
     main.app.state.backups = backups.BackupManager(main.app.state, main.vault, s)   # ohne Hintergrundaufgaben
-    monkeypatch.setattr(main, "console_stream", fake_console)
+    monkeypatch.setattr(routes_servers, "console_stream", fake_console)
     monkeypatch.setattr(main, "load_connection", noop)
     monkeypatch.setattr(main, "make_client", lambda settings: ptero)
 
     async def no_nodes(*a, **k):
         return []
     monkeypatch.setattr(setup, "node_checks", no_nodes)
-    main._power_last.clear()
+    routes_servers._power_last.clear()
     main.throttle.__init__()
     main._untrusted_proxy[:] = [None, 0.0]
     main._untrusted_proxy[:] = [None, 0.0]

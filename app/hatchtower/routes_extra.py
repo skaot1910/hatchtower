@@ -24,10 +24,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from . import (APP_NAME, __version__, accounts, audit, db, donations, downloads, extras, i18n, legal, logarchive, mailer, notify, retention,
                security, setup, statusfeed, themes, transfer)
-from .main import (BACKUP_SUFFIX, LoginRequired, announce_new_user, app, apply_connection, back, check_csrf,
-                   check_csrf_header, clean_path,
-                   current_user, file_action, get_server_or_deny, ip_of, is_https, load_brand,
-                   login_response, render, require, require_owner, server_names, settings, throttle, vault)
+from .main import (LoginRequired, app, apply_connection, back, check_csrf, check_csrf_header, current_user, get_server_or_deny, ip_of,
+    is_https, load_brand, render, require, require_owner, server_names, settings, throttle, vault)
+from .routes_files import BACKUP_SUFFIX, clean_path, file_action
+from .routes_setup import login_response
+from .routes_users import announce_new_user
 from .config import is_trusted_proxy
 from .panels import PANELS
 from .permissions import BY_KEY, load_grants, load_groups, save_assignments, save_default_group
@@ -567,7 +568,7 @@ def json_download(data: dict, filename: str) -> Response:
 @app.post("/account/delete")
 async def account_delete(request: Request, current: str = Form(""), confirm: str = Form("")):
     """Eigenes Konto unwiderruflich löschen."""
-    from .main import active_owner_count
+    from .routes_users import active_owner_count
     user = current_user(request)
     await check_csrf(request)
     with db.connect() as con:
@@ -785,7 +786,7 @@ async def admin_invite(request: Request, role: str = Form("user"), email: str = 
                                                        "ansicht": (view or "standard") + (" (festgelegt)" if locked else ""),
                                                        "days": days or "∞", "uses": uses or "∞",
                                                        "zugriff": describe_invite_access(access)})
-    from .main import admin_users_new
+    from .routes_users import admin_users_new
     request.state.invite_link = link
     request.state.invite_message = i18n.t(message)
     if access and access["all"] and group_has_write(access["group"]):
@@ -994,7 +995,7 @@ def proxy_missing(request: Request) -> bool:
 @app.post("/admin/network")
 async def admin_network_save(request: Request, base_url: str = Form(""), public_host: str = Form(""),
                              trusted_proxies: str = Form("")):
-    from .main import clean_public_host, proxies_problem
+    from .routes_setup import clean_public_host, proxies_problem
     owner = require_owner(request)
     await check_csrf(request)
     base = setup.normalize_url(base_url) if base_url.strip() else ""
@@ -1610,7 +1611,7 @@ async def admin_transfer_import(request: Request, file: UploadFile = File(...), 
 async def setup_import(request: Request, token: str = Form(""), file: UploadFile = File(...),
                        passphrase: str = Form(""), prelogin: str = Form("")):
     """Neue Instanz: Daten aus einer anderen Hatchtower-Installation übernehmen."""
-    from .main import owner_step
+    from .routes_setup import owner_step
     if setup.users_exist():
         return RedirectResponse("/login", status_code=303)
     ip = ip_of(request)

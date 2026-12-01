@@ -1,5 +1,5 @@
 """Editor: welche Dateien sich öffnen lassen (Endung schlägt Mimetype, Binärdateien nicht)."""
-from hatchtower.main import looks_editable
+from hatchtower.routes_files import looks_editable
 
 
 def test_text_laut_endung_trotz_octet_stream():

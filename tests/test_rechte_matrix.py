@@ -19,7 +19,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from conftest import PNG, World
-from hatchtower import accounts, backups, db, main, retention, security
+from hatchtower import accounts, backups, db, main, retention, routes_servers, security
 from hatchtower.permissions import ALL_KEYS, BY_KEY, PERMISSIONS, with_dependencies
 from routes import DOC, ROUTES, Route, render_markdown
 
@@ -610,8 +610,8 @@ def test_konsole_endet_wenn_recht_entzogen_wird(world, monkeypatch):
         world.grant(uid, {"srv-a": {"server.view"}})        # Owner entzieht das Recht
         yield {"type": "line", "text": "geheime Zeile", "source": "console output"}
 
-    monkeypatch.setattr(main, "console_stream", console)
-    monkeypatch.setattr(main, "CONSOLE_RECHECK_SECONDS", 0)
+    monkeypatch.setattr(routes_servers, "console_stream", console)
+    monkeypatch.setattr(routes_servers, "CONSOLE_RECHECK_SECONDS", 0)
     body = world.client(uid).get("/servers/srv-a/console/stream").text
     assert "erste Zeile" in body
     assert "geheime Zeile" not in body
@@ -688,8 +688,8 @@ def test_konsole_endet_wenn_konto_deaktiviert_wird(world, monkeypatch):
             con.execute("UPDATE users SET is_active = 0 WHERE id = ?", (uid,))
         yield {"type": "line", "text": "geheime Zeile", "source": "console output"}
 
-    monkeypatch.setattr(main, "console_stream", console)
-    monkeypatch.setattr(main, "CONSOLE_RECHECK_SECONDS", 0)
+    monkeypatch.setattr(routes_servers, "console_stream", console)
+    monkeypatch.setattr(routes_servers, "CONSOLE_RECHECK_SECONDS", 0)
     body = world.client(uid).get("/servers/srv-a/console/stream").text
     assert "geheime Zeile" not in body
 

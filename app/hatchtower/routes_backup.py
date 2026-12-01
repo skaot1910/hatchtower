@@ -23,9 +23,9 @@ from starlette.concurrency import iterate_in_threadpool
 from . import audit, backups, db, downloads, i18n, security
 from .backups import BackupError, has, user_may
 from .ptero import PteroError
-from .main import (app, back, check_csrf, check_csrf_header, clean_path, current_user, deny, files_back,
-                   get_server_or_deny, ip_of, is_https, render, require, require_owner, server_names, settings, valid_name,
-                   vault)
+from .main import (app, back, check_csrf, check_csrf_header, current_user, deny, get_server_or_deny, ip_of, is_https, render, require,
+    require_owner, server_names, settings, vault)
+from .routes_files import clean_path, files_back, valid_name
 from .views import fmt_dt, fmt_size
 
 MAX_ITEMS = 500

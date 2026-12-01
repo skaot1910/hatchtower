@@ -9,7 +9,7 @@ import asyncio
 import httpx
 import pytest
 
-from hatchtower import db, diagnose, main, setup
+from hatchtower import db, diagnose, main, routes_setup, setup
 from hatchtower.config import DB_KEYS
 
 APP = "ptla_" + "a" * 43
@@ -312,7 +312,7 @@ def test_schritte_und_bericht_seiten(world, fake_check, monkeypatch):
     async def final():
         return {"report": None, "mode": "read-only", "timezone": "UTC", "public_host": "", "trusted_proxies": "",
                 "default_view": "full", "legal": []}
-    monkeypatch.setattr(main, "final_report", final)
+    monkeypatch.setattr(routes_setup, "final_report", final)
     c = world.client(world.ids["olga"])
     for step in ("panel", "client", "nodes", "review", "options", "legal", "done"):
         r = c.get(f"/setup?step={step}")
