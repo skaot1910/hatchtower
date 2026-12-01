@@ -42,7 +42,7 @@ PUBLIC_LANGUAGE = "en"   # login page and other public pages until a language is
 # Cache parameter for CSS/JS without showing the version number. It also covers the file contents, so a deploy
 # without a version bump still reaches browsers that keep /static/ files for a year (see security_headers).
 _STATIC_DIGEST = __import__("hashlib").sha256(
-    b"".join(p.read_bytes() for p in sorted((BASE / "static").iterdir()) if p.is_file())).hexdigest()
+    b"".join(p.read_bytes() for p in sorted((BASE / "static").rglob("*")) if p.is_file())).hexdigest()
 templates.env.filters["hash_version"] = lambda v: __import__("hashlib").sha256(
     f"{v}:{settings.secret_key}:{_STATIC_DIGEST}".encode()).hexdigest()[:10]
 

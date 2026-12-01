@@ -104,8 +104,10 @@ def test_simple_view_for_friend(browser, target):
         page.context.close()
 
 
-@pytest.mark.parametrize("path", ["/admin/users", "/admin/groups", "/admin/automation", "/admin/backups",
-                                  "/admin/audit", "/admin/system", "/account", "/notifications"])
+@pytest.mark.parametrize("path", ["/admin/users", "/admin/users/1", "/admin/groups", "/admin/automation",
+                                  "/admin/automation/history", "/admin/backups", "/admin/backups/new",
+                                  "/admin/backups/stored", "/admin/audit", "/admin/system", "/admin/updates",
+                                  "/admin/appearance", "/admin/connection", "/account", "/notifications"])
 def test_admin_pages_render(owner, path):
     response = owner.goto(path)
     assert response.status == 200, f"{path}: HTTP {response.status}"

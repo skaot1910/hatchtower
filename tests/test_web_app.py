@@ -26,6 +26,12 @@ def test_statische_dateien_lange_im_cache_und_komprimiert(world):
     assert js.headers["content-encoding"] == "gzip" and "function" in js.text
     assert "content-security-policy" in js.headers
     assert c.get("/static/app.js").headers["cache-control"] == "no-cache"
+    scripts = re.findall(r'<script src="(/static/[\w/]+\.js)\?v=(\w+)"', page.text)
+    assert [s for s, _ in scripts][0] == "/static/js/core.js" and scripts[-1][0] == "/static/app.js"
+    for path, v in scripts:                  # every part of the page script is there and cached the same way
+        part = c.get(f"{path}?v={v}", headers={"Accept-Encoding": "gzip"})
+        assert part.status_code == 200 and v == tag, path
+        assert part.headers["cache-control"] == "public, max-age=31536000, immutable", path
     missing = c.get("/static/fehlt.js?v=1")
     assert missing.status_code == 404 and missing.headers["cache-control"] == "no-cache"
 
