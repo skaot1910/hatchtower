@@ -3,7 +3,7 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
-## Unreleased
+## 0.43.2-pre.2 – 2026-12-02
 
 - End-to-end browser tests (Playwright) for sign-in, overview, console, power, files, the simple view and the admin
   pages; they run in CI against a stand-in panel and can be pointed at a real installation
