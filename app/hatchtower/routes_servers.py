@@ -12,7 +12,7 @@ from contextlib import aclosing
 from fastapi import File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import (audit, automation, db, extras, i18n, logos,
+from . import (audit, automation, db, eggsetup, extras, i18n, installwatch, logos,
                retention, security, serverlog, setup)
 from .permissions import (UserContext, load_grants)
 from .ptero import PteroError
@@ -144,7 +144,21 @@ async def server_detail(request: Request, ident: str, log: str = "", log_n: int 
                   log_users=log_users, log_user=log_user, log_sort=log_sort, log_sorts=serverlog.SORTS,
                   audit_days=retention.audit_days(), log_page=serverlog.PAGE, log_max=serverlog.MAX,
                   players=load_presence(server) if server["can_players"] else None,
-                  savegame=routes_backup.savegame_for(user, ident))
+                  savegame=routes_backup.savegame_for(user, ident), welcome=welcome_for(request, user, server))
+
+
+def welcome_for(request: Request, user, server: dict) -> dict | None:
+    """"So verbindest du dich" right after creating (?neu=1) and while the server is being installed: the address,
+    the ports to open in the router with the protocol of the game, and what to set up next."""
+    if request.query_params.get("neu") != "1" and not server.get("install_state"):
+        return None
+    game = eggsetup.find_game(server.get("egg_ptero") or "", server.get("egg") or "")
+    task = installwatch.pending(server["identifier"])
+    ports = sorted({a["port"] for a in server["allocations"] if a.get("port")})
+    node_ip = (server.get("internal_address") or "").rpartition(":")[0]
+    return {"protocol": i18n.t(game.protocol) if game else i18n.t("TCP und UDP"), "ports": ports, "node_ip": node_ip,
+            "eula": bool(task and task["accept_eula"]), "autostart": bool(task and task["start"]),
+            "public_missing": not server.get("has_public_address"), "owner": user.is_owner}
 
 
 def load_presence(server: dict) -> dict:
@@ -241,6 +255,12 @@ async def api_power(request: Request, ident: str):
             deny(request, user, "power.kill", ident)
     else:
         require(request, user, ident, f"power.{signal}")
+    if server.get("install_state") == "installing":
+        return JSONResponse({"error": i18n.t("Der Server wird noch installiert. Starten geht, sobald die Installation fertig ist.")},
+                            status_code=409)
+    if server.get("install_state") == "failed":
+        return JSONResponse({"error": i18n.t("Die Installation ist fehlgeschlagen. Installiere den Server unter Panel-Einstellungen neu.")},
+                            status_code=409)
     now = asyncio.get_running_loop().time()
     if now - _power_last.get(ident, -1e9) < POWER_COOLDOWN:
         return JSONResponse({"error": i18n.t("Bitte ein paar Sekunden warten.")}, status_code=429)
@@ -257,6 +277,32 @@ async def api_power(request: Request, ident: str):
         app.state.monitor.request_light_sync()   # beim Start übernommene Limits gleich mitlesen
     audit.record(f"power.{signal}", user_id=user.id, username=user.username, ip=ip_of(request), server=ident)
     return {"ok": True, "message": i18n.t("{action} für {name} an {panel} gesendet.", action=POWER_LABELS[signal], name=server["name"])}
+
+
+@app.post("/servers/{ident}/eula")
+async def server_eula(request: Request, ident: str):
+    """Accept the Minecraft EULA from the hint on the server page: writes eula=true and starts the server."""
+    user = current_user(request)
+    await check_csrf(request)
+    get_server_or_deny(request, user, ident)
+    require(request, user, ident, "sftp.edit")
+    started = False
+    try:
+        await app.state.ptero.write_file(ident, installwatch.EULA_FILE, installwatch.EULA_TEXT)
+        if user.can(ident, "power.start"):
+            await app.state.ptero.power(ident, "start")
+            started = True
+    except PteroError as exc:
+        audit.record("server.eula", result="error", user_id=user.id, username=user.username, ip=ip_of(request),
+                     server=ident, detail=str(exc)[:300])
+        return back(f"/servers/{ident}", i18n.t("Das hat nicht geklappt: {grund}", grund=str(exc)))
+    if started:
+        app.state.automation.note_power(ident, "start")
+        app.state.monitor.follow(ident)
+    audit.record("server.eula", user_id=user.id, username=user.username, ip=ip_of(request), server=ident,
+                 detail={"gestartet": started})
+    return back(f"/servers/{ident}", "EULA akzeptiert, der Server startet." if started
+                else "EULA akzeptiert. Jemand mit Startrecht kann den Server jetzt starten.")
 
 
 @app.post("/api/servers/{ident}/command")

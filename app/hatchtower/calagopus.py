@@ -17,7 +17,7 @@ import posixpath
 from typing import Any
 from urllib.parse import urlsplit
 
-from .ptero import PteroClient, PteroError, ServerInfo, _num, _variable, fail
+from .ptero import PteroClient, PteroError, ServerInfo, _num, _variable, fail, install_state
 
 PER_PAGE = 100
 MAX_PAGES = 50
@@ -215,7 +215,8 @@ class CalagopusClient(PteroClient):
 
     async def admin_users(self) -> list[dict[str, str]]:
         async def load():
-            users = [{"id": u.get("uuid") or "", "name": u.get("username") or "", "email": u.get("email") or ""}
+            users = [{"id": u.get("uuid") or "", "name": u.get("username") or "", "email": u.get("email") or "",
+                      "admin": bool(u.get("admin"))}
                      for u in await self._admin_list("/api/admin/users", "users")]
             return sorted(users, key=lambda u: u["name"].lower())
         return await self._cached("users", load)
@@ -230,7 +231,7 @@ class CalagopusClient(PteroClient):
         async def load():
             data = (await self._admin("GET", "/api/admin/nests/eggs")) or {}
             eggs = [{"id": e.get("uuid") or "", "name": e.get("name") or "", "group": (g.get("nest") or {}).get("name") or "",
-                     "nest": (g.get("nest") or {}).get("uuid") or ""}
+                     "nest": (g.get("nest") or {}).get("uuid") or "", "description": e.get("description") or ""}
                     for g in data.get("nests") or [] for e in g.get("eggs") or []]
             return sorted(eggs, key=lambda e: (e["group"].lower(), e["name"].lower()))
         return await self._cached("eggs", load)
@@ -244,9 +245,14 @@ class CalagopusClient(PteroClient):
             e = ((await self._admin("GET", base)) or {}).get("egg") or {}
             variables = ((await self._admin("GET", f"{base}/variables")) or {}).get("variables") or []
             commands = e.get("startup_commands") or {}
+            done = (e.get("config_startup") or {}).get("done") if isinstance(e.get("config_startup"), dict) else ""
+            if isinstance(done, list):
+                done = done[0] if done else ""
             return {"id": egg_id, "name": e.get("name") or "", "startup": next(iter(commands.values()), ""),
                     "images": dict(e.get("docker_images") or {}),
-                    "variables": [_variable(v) for v in variables if v.get("env_variable")]}
+                    "variables": [_variable(v) for v in variables if v.get("env_variable")],
+                    "description": e.get("description") or "", "features": list(e.get("features") or []),
+                    "done": done if isinstance(done, str) else ""}
         return await self._cached(f"egg:{egg_id}", load)
 
     async def node_allocations(self, node_id: str) -> list[dict[str, Any]]:
@@ -256,6 +262,21 @@ class CalagopusClient(PteroClient):
                       for a in await self._admin_list(f"/api/admin/nodes/{node_id}/allocations", "allocations")]
             return sorted(allocs, key=lambda a: (a["ip"], a["port"]))
         return await self._cached(f"allocs:{node_id}", load, 60)
+
+    async def node_capacity(self, node_id: str) -> dict[str, int | None]:
+        """Like PteroClient.node_capacity; Calagopus has no overallocation, the used part is summed up from the servers."""
+        async def load():
+            node = next((n for n in await self._admin_list("/api/admin/nodes", "nodes") if n.get("uuid") == node_id), {})
+            memory_used = disk_used = 0
+            for srv in await self._admin_list("/api/admin/servers", "servers"):
+                on = srv.get("node")
+                if (on.get("uuid") if isinstance(on, dict) else on) == node_id:
+                    limits = srv.get("limits") or {}
+                    memory_used += _num(limits.get("memory"))
+                    disk_used += _num(limits.get("disk"))
+            return {"memory": _num(node.get("memory")) or None, "disk": _num(node.get("disk")) or None,
+                    "memory_used": memory_used, "disk_used": disk_used}
+        return await self._cached(f"capacity:{node_id}", load, 30)
 
     async def create_allocations(self, node_id: str, ip: str, alias: str, ports: list[str]) -> None:
         numbers: list[int] = []
@@ -311,7 +332,7 @@ class CalagopusClient(PteroClient):
 
     async def delete_server(self, srv: dict, force: bool = False) -> None:
         await self._admin("DELETE", f"/api/admin/servers/{srv['ref']}", {"force": force, "delete_backups": False})
-        self.forget_admin_cache("allocs")
+        self.forget_admin_cache("allocs", "capacity")
 
     async def create_server(self, spec: dict) -> str:
         limits = spec["limits"]
@@ -327,7 +348,7 @@ class CalagopusClient(PteroClient):
             "feature_limits": {k: spec["features"].get(k, 0) for k in self.FEATURE_FIELDS},
             "variables": [{"env_variable": k, "value": v} for k, v in spec["environment"].items()],
         })
-        self.forget_admin_cache("allocs")
+        self.forget_admin_cache("allocs", "capacity")
         return ((data or {}).get("server") or {}).get("uuid_short", "")
 
     async def admin_check(self) -> list[dict[str, Any]]:
@@ -379,4 +400,5 @@ def _parse_server(s: dict[str, Any]) -> ServerInfo:
         limit_disk=int(limits.get("disk") or 0),
         limit_cpu=int(limits.get("cpu") or 0),
         suspended=bool(s.get("is_suspended", False)),
+        install_state=install_state(s.get("status")),
     )

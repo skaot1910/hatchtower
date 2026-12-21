@@ -125,6 +125,7 @@
       if (cls) div.className = cls;
       div.dataset.plain = plain.toLowerCase();
       div.appendChild(ansiToNodes(text));
+      if (H.consoleHint) H.consoleHint(plain);
       if (!matches(plain)) div.classList.add("hidden");
       box.appendChild(div);
       while (box.childNodes.length > MAX) { box.removeChild(box.firstChild); lines.shift(); }

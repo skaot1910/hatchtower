@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Server wird angelegt") }} · {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="card server-waiting" id="server-waiting" data-reload="3000">
+  <h1 class="card-h">{{ _("Server angelegt") }}</h1>
+  <p>{{ _("{panel} hat den Server angelegt und beginnt mit der Installation. Gleich geht es weiter zur Serverseite, dort siehst du den Fortschritt.") }}</p>
+  <p class="faint small">{{ _("Kennung {ident}", ident=ident) }} · <a href="/admin/servers/new/done?ident={{ ident }}">{{ _("Jetzt prüfen") }}</a> · <a href="/">{{ _("Zur Übersicht") }}</a></p>
+</section>
+{% endblock %}

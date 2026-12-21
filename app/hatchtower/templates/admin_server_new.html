@@ -1,90 +1,220 @@
 {% extends "base.html" %}
 {% import "_admin.html" as ad with context %}
 {% block title %}{{ _("Server anlegen") }} · {{ brand.name }}{% endblock %}
+
+{# One startup variable as a field that fits its rules: switch, choice, number, password or text #}
+{% macro field(f, values, errs) %}
+{% set v = values.get('var__' ~ f.env, f.value) %}
+<label class="var-field{% if errs.get(f.env) %} has-error{% endif %}">
+  <span><strong>{{ f.label }}</strong>{% if f.label != f.name %} <span class="faint small">· {{ f.name }}</span>{% endif %}{% if f.required and f.kind != 'bool' %} <span class="faint small">· {{ _("Pflicht") }}</span>{% endif %}</span>
+  {% if f.kind == 'bool' %}
+    <input type="hidden" name="has__{{ f.env }}" value="1">
+    <span class="check"><input type="checkbox" name="var__{{ f.env }}" value="{{ f.on_value }}" {% if v == f.on_value or v|lower in ('1', 'true', 'yes', 'on') %}checked{% endif %}> {{ _("eingeschaltet") }}</span>
+  {% elif f.kind == 'select' %}
+    <select name="var__{{ f.env }}">
+      {% if not f.required %}<option value="" {% if not v %}selected{% endif %}>–</option>{% endif %}
+      {% for o in f.options %}<option value="{{ o }}" {% if o == v %}selected{% endif %}>{{ o }}</option>{% endfor %}
+    </select>
+  {% elif f.kind == 'number' %}
+    <input type="number" name="var__{{ f.env }}" value="{{ v }}" inputmode="numeric" {% if f.min is not none %}min="{{ f.min }}"{% endif %} {% if f.max is not none %}max="{{ f.max }}"{% endif %} {% if f.required %}required{% endif %}>
+  {% elif f.kind == 'password' %}
+    <span class="input-row"><input name="var__{{ f.env }}" value="{{ v }}" autocomplete="off" spellcheck="false" {% if f.maxlength %}maxlength="{{ f.maxlength }}"{% endif %} {% if f.required and f.role != 'secret' %}required{% endif %}>
+      <button type="button" class="btn btn-ghost btn-sm" data-generate-password>{{ _("Erzeugen") }}</button></span>
+  {% else %}
+    <input name="var__{{ f.env }}" value="{{ v }}" spellcheck="false" autocomplete="off" {% if f.maxlength %}maxlength="{{ f.maxlength }}"{% endif %} {% if f.required %}required{% endif %} {% if f.role == 'name' %}data-name-target data-default="{{ f.default }}"{% endif %}>
+  {% endif %}
+  {% if f.explain %}<span class="small">{{ f.explain }}</span>{% endif %}
+  {% if f.description %}<span class="faint small">{{ f.description }}</span>{% endif %}
+  {% if errs.get(f.env) %}<span class="field-error" role="alert">{{ errs[f.env] }}</span>{% endif %}
+</label>
+{% endmacro %}
+
+{% macro err(errs, key) %}{% if errs.get(key) %}<p class="field-error" role="alert">{{ errs[key] }}</p>{% endif %}{% endmacro %}
+
 {% block content %}
+{% set errs = errors or {} %}
 <div class="page-head">
   <div>
     <h1>{{ _("Server anlegen") }}</h1>
-    <p class="muted">{{ _("Legt einen neuen Server direkt in {panel} an. Danach installiert ihn das Panel; er erscheint automatisch in der Übersicht von Hatchtower.") }}</p>
+    <p class="muted">{{ _("Spiel wählen, Namen und Größe festlegen, anlegen – Node, Ports und Technik wählt Hatchtower passend aus. Alles lässt sich unter „Erweitert“ ändern.") }}</p>
   </div>
+  <a class="btn btn-ghost btn-sm" href="/admin/servers/new?expert=1">{{ _("Expertenmodus") }}</a>
 </div>
 
-{{ ad.unavailable(reason, true) }}
-{% if error %}<div class="alert" role="alert">{{ _("{panel} antwortet nicht wie erwartet: {grund}", grund=error) }}</div>{% endif %}
+{% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+{% if errs %}<div class="alert" role="alert">{{ _("Bitte prüfe die markierten Angaben.") }}</div>{% endif %}
 
-{% include "_server_guide.html" %}
-
-<section class="card">
-  <h2 class="card-h">{{ _("1. Node und Egg") }}</h2>
-  <form method="get" action="/admin/servers/new" class="form">
-    <fieldset class="plain" {% if not nodes or not eggs %}disabled{% endif %}>
-      <div class="form-grid">
-        <label>{{ _("Node") }}
-          <select name="node" required>
-            {% for n in nodes %}<option value="{{ n.id }}" {% if n.id == node %}selected{% endif %}>{{ n.name }}</option>{% endfor %}
-          </select>
-        </label>
-        <label>{{ _("Egg (Spiel)") }}
-          <select name="egg" required>
-            {% for e in eggs %}<option value="{{ e.id }}" {% if e.id == egg %}selected{% endif %}>{% if e.group %}{{ e.group }} · {% endif %}{{ e.name }}</option>{% endfor %}
-          </select>
-        </label>
-      </div>
-      <button class="btn {{ 'btn-ghost' if egg_info else 'btn-primary' }}" type="submit">{{ _("Übernehmen") if egg_info else _("Weiter zum Formular") }}</button>
-    </fieldset>
-  </form>
-  <p class="faint small">{{ _("Das Egg legt fest, welches Spiel installiert wird, und bringt Startbefehl, Docker-Image und Startvariablen mit.") }}</p>
-</section>
-
-{% if egg_info %}
-<section class="card">
-  <h2 class="card-h">{{ _("2. Server einrichten: {egg}", egg=egg_info.name) }}</h2>
-  <form method="post" action="/admin/servers/new" class="form" data-busy="{{ _("Lege an …") }}">
+{% for ch in checks %}
+<div class="check-box level-{{ ch.level }}" role="{{ 'alert' if ch.level == 'error' else 'note' }}">
+  <p>{{ ch.text }}</p>
+  {% if ch.href %}<a class="btn btn-primary btn-sm" href="{{ ch.href }}">{{ ch.action }}</a>{% endif %}
+  {% if ch.ports %}
+  <form method="post" action="/admin/ports" class="inline-form" data-busy="{{ _("Lege an …") }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="node" value="{{ node }}">
-    <input type="hidden" name="egg" value="{{ egg_info.id }}">
-    <fieldset class="plain" {% if reason %}disabled{% endif %}>
-      <div class="form-grid">
-        <label>{{ _("Name") }}<input name="name" maxlength="191" required placeholder="{{ _("z. B. Survival-Welt") }}"></label>
-        <label>{{ _("Besitzer im Panel") }}
-          <select name="owner" required>
-            {% for u in users %}<option value="{{ u.id }}">{{ u.name }}{% if u.email %} ({{ u.email }}){% endif %}</option>{% endfor %}
-          </select>
-        </label>
+    <input type="hidden" name="node" value="{{ ch.node }}">
+    <input type="hidden" name="ip" value="{{ ch.ip or '0.0.0.0' }}">
+    <input type="hidden" name="ports" value="{{ ch.ports|join(',') }}">
+    <input type="hidden" name="next" value="/admin/servers/new?egg={{ guided.egg.id if guided else '' }}&node={{ ch.node }}">
+    <button class="btn btn-primary btn-sm" type="submit">{{ _("Ports {ports} anlegen", ports=ch.ports|join(', ')) }}</button>
+  </form>
+  <p class="faint small">{{ _("Legt die Ports im Panel auf der IP {ip} an. Im Router musst du sie danach noch freigeben.", ip=ch.ip or '0.0.0.0') }} <a href="/admin/ports?node={{ ch.node }}">{{ _("Ports selbst verwalten") }}</a></p>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% if not guided %}
+{% if tiles %}
+<section class="card">
+  <h2 class="card-h">{{ _("1. Spiel wählen") }}</h2>
+  <label class="game-search"><span class="sr-only">{{ _("Spiel suchen") }}</span>
+    <input type="search" id="game-search" placeholder="{{ _("Spiel suchen, z. B. Minecraft") }}" autocomplete="off"></label>
+  <div class="game-grid" id="game-grid">
+    {% for t in tiles %}
+    <article class="game-tile{% if t.expert %} is-expert{% endif %}" data-game="{{ (t.title ~ ' ' ~ (t.variants|map(attribute='name')|join(' ')))|lower }}">
+      <div class="game-tile-head">
+        <span class="logo logo-mono" aria-hidden="true">{{ t.initials }}</span>
+        <div><strong>{{ t.title }}</strong>{% if t.expert %} <span class="tag">{{ _("für Fortgeschrittene") }}</span>{% endif %}
+          {% if t.description %}<p class="faint small">{{ t.description }}</p>{% endif %}</div>
       </div>
-      <label>{{ _("Beschreibung (optional)") }}<textarea name="description" rows="2" maxlength="2000"></textarea></label>
+      {% if t.variants|length == 1 %}
+      <a class="btn btn-primary btn-sm" href="/admin/servers/new?egg={{ t.variants[0].id }}">{{ _("Auswählen") }}</a>
+      {% else %}
+      <ul class="variant-list">
+        {% for v in t.variants %}
+        <li><a href="/admin/servers/new?egg={{ v.id }}"><strong>{{ v.name }}</strong></a>{% if v.recommended %} <span class="tag tag-good">{{ _("Empfohlen") }}</span>{% endif %}
+          {% if v.hint %}<span class="faint small">{{ _(v.hint) }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <p class="faint" id="game-none" hidden>{{ _("Kein Spiel gefunden.") }}</p>
+  <details class="server-guide">
+    <summary>{{ _("Dein Spiel fehlt?") }}</summary>
+    <p class="muted small">{{ _("Jedes Spiel braucht im Panel ein „Egg“: eine Vorlage, die sagt, wie der Server installiert und gestartet wird. Fertige Eggs für fast alle Spiele gibt es kostenlos. Lade die JSON-Datei des Spiels herunter und importiere sie in {panel} (Admin-Bereich → Nests bzw. Eggs → Importieren). Danach erscheint das Spiel hier.") }}</p>
+    <p class="small"><a href="https://github.com/pelican-eggs/games-steamcmd" target="_blank" rel="noopener noreferrer">pelican-eggs/games-steamcmd</a> ·
+      <a href="https://github.com/pelican-eggs/games-standalone" target="_blank" rel="noopener noreferrer">pelican-eggs/games-standalone</a> ·
+      <a href="https://github.com/pelican-eggs/minecraft" target="_blank" rel="noopener noreferrer">pelican-eggs/minecraft</a></p>
+  </details>
+</section>
+{% endif %}
+
+{% else %}
+{% set g = guided %}
+<form method="post" action="/admin/servers/new" class="form guided-form" data-busy="{{ _("Lege an …") }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="mode" value="guided">
+  <input type="hidden" name="egg" value="{{ g.egg.id }}">
+  <input type="hidden" name="node" value="{{ g.node }}">
+
+  <section class="card">
+    <div class="chosen-game">
+      <span class="logo logo-mono" aria-hidden="true">{{ g.initials }}</span>
+      <div><strong>{{ g.title }}</strong>{% if g.title != g.egg.name %} <span class="faint">· {{ g.egg.name }}</span>{% endif %}
+        <div><a class="small" href="/admin/servers/new">{{ _("Anderes Spiel wählen") }}</a></div></div>
+    </div>
+    <h2 class="card-h">{{ _("2. Name und Größe") }}</h2>
+    <label class="{% if errs.get('name') %}has-error{% endif %}">{{ _("Name des Servers") }}
+      <input name="name" maxlength="191" required value="{{ g.sent.get('name', '') }}" placeholder="{{ _("z. B. Survival mit Freunden") }}" data-name-source>
+      <span class="faint small">{{ _("So heißt der Server in Hatchtower – und im Spiel, falls das Spiel einen Servernamen kennt.") }}</span>
+    </label>
+    {{ err(errs, 'name') }}
+    <fieldset class="size-grid">
+      <legend>{{ _("Größe") }}</legend>
+      {% for z in g.sizes %}
+      <label class="size-card{% if not z.fits %} is-tight{% endif %}">
+        <input type="radio" name="size" value="{{ z.key }}" {% if z.key == g.size %}checked{% endif %}>
+        <strong>{{ z.label }}</strong>
+        <span class="small">{{ _("{ram} RAM · {disk} Speicher · {n} CPU-Kern(e)", ram=z.memory_text, disk=z.disk_text, n=z.cores) }}</span>
+        {% if z.players %}<span class="faint small">{{ _("reicht für ca. {n} Spieler", n=z.players) }}</span>{% endif %}
+        {% if not z.fits %}<span class="small level-text-warning">{{ _("passt nicht mehr auf die Node") }}</span>{% endif %}
+      </label>
+      {% endfor %}
+    </fieldset>
+    <p class="faint small">{% if g.game and g.game.sizes %}{{ _("Richtwerte; mit Mods, großen Welten oder vielen Spielern eher eine Stufe größer. Ändern geht später jederzeit.") }}{% else %}{{ _("Richtwerte. Was dein Spiel wirklich braucht, steht meist in der Beschreibung des Eggs oder beim Hersteller. Ändern geht später jederzeit.") }}{% endif %}
+      {% if g.room_text %}{{ _("Frei auf der Node: {frei}.", frei=g.room_text) }}{% endif %}</p>
+    {{ err(errs, 'size') }}
+  </section>
+
+  {% if g.important or g.eula %}
+  <section class="card">
+    <h2 class="card-h">{{ _("3. Einstellungen für das Spiel") }}</h2>
+    {% for f in g.important %}{{ field(f, g.sent, errs) }}{% endfor %}
+    {% if g.eula %}
+    <label class="check eula-check{% if errs.get('eula') %} has-error{% endif %}"><input type="checkbox" name="eula" value="1" required {% if g.sent.get('eula') == '1' %}checked{% endif %}>
+      <span>{% if g.game and g.game.java %}{{ _("Ich akzeptiere die") }} <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener noreferrer">{{ _("Minecraft-EULA") }}</a> {{ _("(Lizenzbedingungen von Mojang). Ohne Zustimmung startet der Server nicht.") }}{% else %}{{ _("Ich akzeptiere die Lizenzbedingungen (EULA) des Spiels. Ohne Zustimmung startet der Server nicht.") }}{% endif %}</span></label>
+    {{ err(errs, 'eula') }}
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <details class="advanced" {% if g.advanced_error %}open{% endif %}>
+      <summary>{{ _("Erweitert: Node, Ports, Docker-Image, Startbefehl, Limits und weitere Startvariablen") }}</summary>
+      <p class="faint small">{{ _("Alles hier ist schon passend ausgefüllt. Ändere es nur, wenn du weißt, was du tust.") }}</p>
+
+      <h3 class="check-area">{{ _("Node") }}</h3>
+      <p class="small">{% for n in g.nodes %}{% if n.id == g.node %}<strong>{{ n.name }}</strong>{% else %}<a href="/admin/servers/new?egg={{ g.egg.id }}&node={{ n.id }}">{{ n.name }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      <p class="faint small">{{ _("Die Node ist der Rechner, auf dem der Server läuft. Gewählt ist die mit dem meisten freien Platz.") }}</p>
 
       <h3 class="check-area">{{ _("Ports") }}</h3>
-      {% if free %}
+      {% if g.free %}
+      <input type="hidden" name="has_additional" value="1">
       <div class="form-grid">
         <label>{{ _("Hauptport") }}
-          <select name="allocation" required>
-            {% for a in free %}<option value="{{ a.id }}">{{ a.alias or a.ip }}:{{ a.port }}</option>{% endfor %}
+          <select name="allocation">
+            {% for a in g.free %}<option value="{{ a.id }}" {% if a.id == g.primary %}selected{% endif %}>{{ a.alias or a.ip }}:{{ a.port }}</option>{% endfor %}
           </select>
+          <span class="faint small">{{ _("Über diesen Port verbinden sich die Spieler.") }}</span>
         </label>
-        <label>{{ _("Weitere Ports (optional, Mehrfachauswahl mit Strg/⌘)") }}
-          <select name="additional" multiple size="{{ [[free|length, 3]|max, 6]|min }}">
-            {% for a in free %}<option value="{{ a.id }}">{{ a.alias or a.ip }}:{{ a.port }}</option>{% endfor %}
+        <label>{{ _("Weitere Ports") }}
+          <select name="additional" multiple size="{{ [[g.free|length, 3]|max, 6]|min }}">
+            {% for a in g.free %}<option value="{{ a.id }}" {% if a.id in g.extra %}selected{% endif %}>{{ a.alias or a.ip }}:{{ a.port }}</option>{% endfor %}
           </select>
+          <span class="faint small">{{ _("Für Query, RCON oder einen zweiten Spielport. Vorausgewählt ist, was das Spiel braucht.") }}</span>
         </label>
       </div>
-      {% else %}
-      <div class="alert">{{ _("Auf diesem Node ist kein Port frei.") }} <a href="/admin/ports?node={{ node }}">{{ _("Neue Ports anlegen") }}</a></div>
       {% endif %}
+      {{ err(errs, 'ports') }}
 
-      <h3 class="check-area">{{ _("Ressourcen") }}</h3>
-      {{ ad.limit_fields(c, {'memory': 2048, 'swap': 0, 'disk': 10240, 'io': 500, 'cpu': 100, 'threads': ''}, {'databases': 0, 'allocations': 0, 'backups': 1, 'schedules': 0}, true) }}
+      <h3 class="check-area">{{ _("Technik") }}</h3>
+      <label>{{ _("Docker-Image") }}
+        <select name="image">
+          <option value="">{{ _("Automatisch (passend zum Spiel): {image}", image=g.image_auto) }}</option>
+          {% for label, image in g.egg.images.items() %}<option value="{{ image }}" {% if g.sent.get('image') == image %}selected{% endif %}>{{ label }}{% if label != image %} ({{ image }}){% endif %}</option>{% endfor %}
+        </select>
+        <span class="faint small">{{ _("Die Laufzeitumgebung des Servers, z. B. die Java-Version. Bei Minecraft wählt Hatchtower sie passend zur Spielversion.") }}</span>
+      </label>
+      {{ err(errs, 'image') }}
+      <label>{{ _("Startbefehl") }}<textarea name="startup" rows="3" class="mono" spellcheck="false">{{ g.sent.get('startup') or g.egg.startup }}</textarea></label>
+      <label>{{ _("Besitzer im Panel") }}
+        <select name="owner">
+          {% for u in g.users %}<option value="{{ u.id }}" {% if u.id == g.owner %}selected{% endif %}>{{ u.name }}{% if u.email %} ({{ u.email }}){% endif %}</option>{% endfor %}
+        </select>
+        <span class="faint small">{{ _("Nur für das Panel wichtig. Wer den Server in Hatchtower sieht und steuern darf, legst du unter Benutzer fest.") }}</span>
+      </label>
+      {{ err(errs, 'owner') }}
+      <label>{{ _("Beschreibung (optional)") }}<textarea name="description" rows="2" maxlength="2000">{{ g.sent.get('description', '') }}</textarea></label>
 
-      <h3 class="check-area">{{ _("Startparameter") }}</h3>
-      <label>{{ _("Startbefehl") }}<textarea name="startup" rows="3" class="mono" spellcheck="false">{{ egg_info.startup }}</textarea></label>
-      {{ ad.image_fields(egg_info.images, egg_info.images.values()|first if egg_info.images else '', true) }}
-      {{ ad.variable_fields(egg_info.variables) }}
+      <h3 class="check-area">{{ _("Limits") }}</h3>
+      <label class="check"><input type="checkbox" name="custom_limits" value="1" {% if g.sent.get('custom_limits') == '1' %}checked{% endif %}> {{ _("Eigene Werte statt der gewählten Größe verwenden") }}</label>
+      {{ ad.limit_fields(c, g.limits, g.features, false) }}
+      {{ err(errs, 'limits') }}
+      {% if not g.size_fits %}<label class="check"><input type="checkbox" name="ignore_capacity" value="1"> {{ _("Trotzdem anlegen, auch wenn die Größe nicht mehr auf die Node passt") }}</label>{% endif %}
 
-      <label class="check"><input type="checkbox" name="start" value="1"> {{ _("Nach der Installation automatisch starten") }}</label>
-      <button class="btn btn-primary" type="submit" {% if not free %}disabled{% endif %}>{{ _("Server anlegen") }}</button>
-      <p class="faint small">{{ _("Neue Server sehen zunächst nur Owner. Anderen Benutzern gibst du unter Benutzer Rechte daran – oder sie haben „Alle Server, auch künftige“.") }}</p>
-    </fieldset>
-  </form>
-</section>
+      {% if g.advanced %}
+      <h3 class="check-area">{{ _("Weitere Startvariablen") }}</h3>
+      {% for f in g.advanced %}{{ field(f, g.field_values, errs) }}{% endfor %}
+      {% endif %}
+    </details>
+  </section>
+
+  <section class="card">
+    <label class="check"><input type="checkbox" name="start" value="1" {% if g.start %}checked{% endif %}> {{ _("Nach der Installation automatisch starten") }}</label>
+    <button class="btn btn-primary" type="submit" {% if not g.free %}disabled{% endif %}>{{ _("Server anlegen") }}</button>
+    <p class="faint small">{{ _("Danach lädt das Panel die Spieldateien herunter. Das dauert je nach Spiel eine bis 15 Minuten; den Fortschritt siehst du gleich auf der Serverseite.") }}</p>
+  </section>
+</form>
 {% endif %}
 {% endblock %}

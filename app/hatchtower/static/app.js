@@ -38,5 +38,6 @@
     H.startGroupEditor();
     H.startPanelChoice();
     H.startBackupJobNew();
+    H.startNewServer();
   });
 })(window.Hatchtower);

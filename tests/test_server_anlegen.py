@@ -1,0 +1,107 @@
+"""Guided server creation and what follows it.
+
+- The start page lists games as tiles; without the admin key it says how to add it.
+- The guided form picks node, port and size; errors keep everything entered and name the field.
+- After creating: a waiting page, then the server page with "So verbindest du dich"; while the panel installs,
+  starting is blocked. Hatchtower accepts the EULA and starts the server once the installation is done.
+"""
+import asyncio
+from urllib.parse import unquote
+
+from hatchtower import db, installwatch, main
+
+
+def post(world, uid, path, data):
+    c = world.client(uid)
+    return c.post(path, data={"csrf": c.csrf, **data}, follow_redirects=False)
+
+
+GUIDED = {"mode": "guided", "egg": "5", "name": "Freunde", "size": "klein", "var__GAME": "demo", "start": "1"}
+
+
+def test_spiele_als_kacheln(world):
+    page = world.client(world.ids["olga"]).get("/admin/servers/new").text
+    assert "1. Spiel wählen" in page and 'href="/admin/servers/new?egg=5"' in page and "Expertenmodus" in page
+
+
+def test_ohne_admin_key_mit_weg_zum_key(world, monkeypatch):
+    monkeypatch.setattr(main.settings, "admin_key", "")
+    page = world.client(world.ids["olga"]).get("/admin/servers/new?egg=5").text
+    assert "Admin-Key hinterlegen" in page and "Name des Servers" not in page
+
+
+def test_formular_waehlt_port_und_groesse(world):
+    page = world.client(world.ids["olga"]).get("/admin/servers/new?egg=5").text
+    assert "Name des Servers" in page and 'value="mittel" checked' in page
+    assert '<option value="12" selected>' in page                                      # the only free port
+
+
+def test_fehler_behalten_eingaben(world):
+    r = post(world, world.ids["olga"], "/admin/servers/new", {**GUIDED, "name": "", "var__GAME": "x" * 25})
+    assert r.status_code == 422 and world.ptero.writes == []
+    assert "Bitte gib dem Server einen Namen." in r.text and "Höchstens 20 Zeichen." in r.text
+    assert 'value="klein" checked' in r.text and "x" * 25 in r.text
+
+
+def test_anlegen_geführt(world):
+    r = post(world, world.ids["olga"], "/admin/servers/new", GUIDED)
+    assert r.headers["location"] == "/admin/servers/new/done?ident=srv-new"
+    method, path, _, body = world.ptero.writes[0]
+    assert (method, path) == ("POST", "/api/application/servers")
+    assert body["allocation"] == {"default": 12, "additional": []} and body["environment"] == {"GAME": "demo"}
+    assert body["limits"]["memory"] == 2048 and body["feature_limits"]["backups"] == 2
+    assert body["docker_image"] == "img:1" and body["start_on_completion"] is True
+    assert installwatch.pending("srv-new") is None         # no EULA: the panel starts it itself
+
+
+def test_warten_dann_serverseite(world):
+    owner = world.client(world.ids["olga"])
+    r = owner.get("/admin/servers/new/done?ident=srv-neu", follow_redirects=False)
+    assert r.status_code == 200 and "Server angelegt" in r.text
+    r = owner.get("/admin/servers/new/done?ident=srv-a", follow_redirects=False)
+    assert r.headers["location"] == "/servers/srv-a?neu=1"
+    page = owner.get("/servers/srv-a?neu=1").text
+    assert "So verbindest du dich" in page and "Backups einrichten" in page
+
+
+def test_waehrend_der_installation_kein_start(world):
+    with db.connect() as con:
+        con.execute("UPDATE servers SET install_state = 'installing' WHERE identifier = 'srv-a'")
+    owner = world.client(world.ids["olga"])
+    page = owner.get("/servers/srv-a").text
+    assert "Wird installiert" in page and "wird installiert" in page and "So verbindest du dich" in page
+    r = owner.post("/api/servers/srv-a/power", json={"signal": "start"}, headers={"X-CSRF-Token": owner.csrf})
+    assert r.status_code == 409 and "installiert" in r.json()["error"]
+    assert world.ptero.writes == []
+
+
+def test_eula_akzeptieren(world):
+    r = post(world, world.ids["olga"], "/servers/srv-a/eula", {})
+    assert "EULA akzeptiert" in unquote(r.headers["location"])
+    writes = [(m, p) for m, p, *_ in world.ptero.writes]
+    assert ("POST", "/api/client/servers/srv-a/power") in writes
+
+
+def test_nach_installation_eula_und_start(world):
+    installwatch.add("srv-a", True, True, world.ids["olga"], "olga")
+    with db.connect() as con:
+        con.execute("UPDATE servers SET install_state = 'installing', synced_at = '2999-01-01T00:00:00+00:00'"
+                    " WHERE identifier = 'srv-a'")
+    watcher = installwatch.InstallWatcher(main.app.state)
+    asyncio.run(watcher.run_once())
+    assert world.ptero.writes == [] and installwatch.pending("srv-a")                 # still installing
+    with db.connect() as con:
+        con.execute("UPDATE servers SET install_state = '' WHERE identifier = 'srv-a'")
+    asyncio.run(watcher.run_once())
+    writes = [(m, p) for m, p, *_ in world.ptero.writes]
+    assert writes[-1] == ("POST", "/api/client/servers/srv-a/power") and len(writes) == 2
+    assert installwatch.pending("srv-a") is None
+
+
+def test_ports_anlegen_fuehrt_zurueck(world):
+    r = post(world, world.ids["olga"], "/admin/ports", {"node": "1", "ip": "10.0.0.1", "ports": "25565",
+                                                        "next": "/admin/servers/new?egg=5&node=1"})
+    assert r.headers["location"].startswith("/admin/servers/new?egg=5&node=1")
+    r = post(world, world.ids["olga"], "/admin/ports", {"node": "1", "ip": "10.0.0.1", "ports": "25566",
+                                                        "next": "https://example.com/"})
+    assert r.headers["location"].startswith("/admin/ports?node=1")

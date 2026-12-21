@@ -14,11 +14,12 @@ import dataclasses
 import ipaddress
 import json
 import re
+from urllib.parse import quote
 
 from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import audit, db, i18n, main, setup
+from . import audit, db, eggsetup, i18n, installwatch, main, setup
 from .main import (app, back, check_csrf, current_user, deny, get_server_or_deny, ip_of, render, require,
                    require_owner, settings, vault)
 from .ptero import AdminKeyMissing, PteroError, ReadOnlyViolation
@@ -452,9 +453,29 @@ async def admin_servers(request: Request):
 
 
 @app.get("/admin/servers/new", response_class=HTMLResponse)
-async def admin_server_new(request: Request, node: str = "", egg: str = ""):
-    """Create a server: first node and egg, then everything else (variables and images come from the egg)."""
+async def admin_server_new(request: Request, node: str = "", egg: str = "", expert: str = ""):
+    """Create a server. Guided: pick a game, name, size and the few settings that matter; node, ports, image and
+    everything else are chosen automatically and can be changed under "Erweitert". expert=1: the full form."""
     require_owner(request)
+    if expert == "1":
+        return await expert_page(request, node, egg)
+    reason = unavailable()
+    if reason or not egg:
+        tiles, error = [], ""
+        if settings.admin_key:
+            try:
+                tiles = eggsetup.game_tiles(await client().admin_eggs())
+            except AdminKeyMissing:
+                pass
+            except PteroError as exc:
+                error = str(exc)
+        return render(request, "admin_server_new.html", reason=reason, error=error, tiles=tiles, guided=None,
+                      checks=base_checks(reason))
+    return await guided_page(request, egg, node, {}, {})
+
+
+async def expert_page(request: Request, node: str, egg: str) -> HTMLResponse:
+    """The full form: node and egg first, then every setting of the panel."""
     reason = unavailable()
     nodes, eggs, users, free = [], [], [], []
     egg_info = None
@@ -470,8 +491,152 @@ async def admin_server_new(request: Request, node: str = "", egg: str = ""):
             pass
         except PteroError as exc:
             error = str(exc)
-    return render(request, "admin_server_new.html", reason=reason, error=error, nodes=nodes, eggs=eggs, users=users,
-                  node=node, egg=egg, egg_info=egg_info, free=free[:500], c=client())
+    return render(request, "admin_server_expert.html", reason=reason, error=error, nodes=nodes, eggs=eggs,
+                  users=users, node=node, egg=egg, egg_info=egg_info, free=free[:500], c=client())
+
+
+def base_checks(reason: str | None) -> list[dict]:
+    """Why creating can't work at all, each with the way to fix it."""
+    if reason == "key":
+        return [{"level": "error", "text": i18n.t("Zum Anlegen braucht Hatchtower einen Admin-Key mit Schreibrechten für {panel}. Er wird einmal im Panel erstellt und hier hinterlegt."),
+                 "href": "/admin/connection#admin-key", "action": i18n.t("Admin-Key hinterlegen")}]
+    if reason == "read_only":
+        return [{"level": "error", "text": i18n.t("Hatchtower ist im Modus „Nur lesen“. Zum Anlegen stell den Modus auf „Lesen und steuern“."),
+                 "href": "/admin/connection", "action": i18n.t("Modus ändern")}]
+    return []
+
+
+async def choose_node(c, nodes: list[dict], wanted: str, memory: int) -> tuple[str, list[dict], dict | None]:
+    """The wanted node, else the one with free ports and the most free RAM. Returns (node, free ports, capacity)."""
+    candidates = [n for n in nodes if n["id"] == wanted] or nodes
+    best: tuple | None = None
+    for n in candidates[:10]:
+        free = [a for a in await c.node_allocations(n["id"]) if not a["assigned"]]
+        try:
+            capacity = await c.node_capacity(n["id"])
+        except PteroError:
+            capacity = None
+        room = free_mib(capacity, "memory")
+        score = (bool(free), room is None or room >= memory, room if room is not None else 10 ** 9)
+        if best is None or score > best[0]:
+            best = (score, n["id"], free, capacity)
+    if best is None:
+        return "", [], None
+    return best[1], best[2], best[3]
+
+
+def free_mib(capacity: dict | None, kind: str) -> int | None:
+    if not capacity or capacity.get(kind) is None:
+        return None
+    return max(capacity[kind] - (capacity.get(f"{kind}_used") or 0), 0)
+
+
+async def guided_page(request: Request, egg_id: str, node: str, values, errors: dict, status: int = 200,
+                      panel_error: str = "") -> HTMLResponse:
+    try:
+        g = await guided_context(egg_id, node, values)
+    except AdminKeyMissing:
+        return render(request, "admin_server_new.html", reason="key", error="", tiles=[], guided=None,
+                      checks=base_checks("key"))
+    except PteroError as exc:
+        return render(request, "admin_server_new.html", reason=None, error=str(exc), tiles=[], guided=None, checks=[])
+    if g is None:
+        return back("/admin/servers/new", "Dieses Spiel gibt es im Panel nicht (mehr). Bitte neu wählen.")
+    advanced = {"ports", "limits", "owner", "image"} | {f.env for f in g["advanced"]}
+    g["advanced_error"] = bool(advanced & set(errors))
+    return render(request, "admin_server_new.html", status=status, reason=None, error=panel_error, tiles=[], guided=g,
+                  checks=g["checks"], errors=errors, c=client())
+
+
+async def guided_context(egg_id: str, node: str, values) -> dict | None:
+    """Everything the guided form shows; values = what was sent when the page is shown again with errors."""
+    c = client()
+    eggs = await c.admin_eggs()
+    meta = next((e for e in eggs if e["id"] == egg_id), None)
+    if meta is None:
+        return None
+    egg = await c.admin_egg(egg_id)
+    game = eggsetup.find_game(egg["name"], meta.get("group", ""))
+    fields = eggsetup.fields_for(egg["variables"])
+    size_list = eggsetup.sizes(egg, game)
+    size = str(values.get("size") or "")
+    nodes, users = await c.admin_nodes(), await c.admin_users()
+    wanted_memory = next((z["memory"] for z in size_list if z["key"] == (size or "mittel")), 0)
+    node, free, capacity = await choose_node(c, nodes, str(values.get("node") or node), wanted_memory)
+    room_memory, room_disk = free_mib(capacity, "memory"), free_mib(capacity, "disk")
+    for z in size_list:
+        z["fits"] = (room_memory is None or z["memory"] <= room_memory) and (room_disk is None or z["disk"] <= room_disk)
+    if size not in eggsetup.SIZE_KEYS:
+        fitting = [z["key"] for z in size_list if z["fits"]]
+        size = "mittel" if "mittel" in fitting else (fitting[-1] if fitting else "klein")
+    plan = eggsetup.plan_ports(free, game, fields)
+    version_field = next((f for f in fields if f.role == "version"), None)
+    version = str(values.get(f"var__{version_field.env}", version_field.value)) if version_field else ""
+    owner_default = next((u["id"] for u in users if u.get("admin")), users[0]["id"] if users else "")
+    ip = plan["ip"] or next((a["ip"] for a in await c.node_allocations(node)), "") if node else plan["ip"]
+    checks = []
+    if not nodes:
+        checks.append({"level": "error", "text": i18n.t("Im Panel ist noch keine Node eingerichtet. Eine Node ist der Rechner, auf dem die Gameserver laufen; sie wird in {panel} angelegt.")})
+    elif plan["primary"] is None or plan["missing"]:
+        ports = sorted(set(plan["missing"]))
+        text = (i18n.t("Auf der Node ist kein Port frei.") if plan["primary"] is None else
+                i18n.t("Für alle Funktionen fehlen Ports: {ports}.", ports=", ".join(map(str, ports))))
+        checks.append({"level": "error" if plan["primary"] is None else "warning", "text": text,
+                       "ports": ports, "ip": ip, "node": node})
+    chosen = next(z for z in size_list if z["key"] == size)
+    if not chosen["fits"]:
+        checks.append({"level": "warning", "text": i18n.t(
+            "Auf der Node sind noch {ram} RAM und {disk} Speicher frei; „{size}“ braucht {need_ram} und {need_disk}. Wähle eine kleinere Größe oder gib im Panel Platz frei.",
+            ram=eggsetup.fmt_gb(room_memory) if room_memory is not None else "∞",
+            disk=eggsetup.fmt_gb(room_disk) if room_disk is not None else "∞", size=chosen["label"],
+            need_ram=chosen["memory_text"], need_disk=chosen["disk_text"])})
+    title = game.title if game else egg["name"]
+    custom = values.get("custom_limits") == "1"
+    limits = {"memory": chosen["memory"], "swap": 0, "disk": chosen["disk"], "io": 500, "cpu": chosen["cpu"], "threads": ""}
+    features = {"databases": 0, "allocations": 0, "backups": 2, "schedules": 0}
+    if custom:
+        limits = {k: values.get(k, v) for k, v in limits.items()}
+        features = {k: values.get(k, v) for k, v in features.items()}
+    sent_ports = hasattr(values, "getlist") and values.get("has_additional") == "1"
+    field_values = {k: v for k, v in values.items()} if values else {}
+    for env, port in plan["env"].items():
+        field_values.setdefault(f"var__{env}", str(port))
+    room_text = ""
+    if room_memory is not None:
+        room_text = i18n.t("{ram} RAM, {disk} Speicher", ram=eggsetup.fmt_gb(room_memory),
+                           disk=eggsetup.fmt_gb(room_disk) if room_disk is not None else "∞")
+    return {
+        "title": title, "initials": eggsetup.initials(title), "room_text": room_text, "limits": limits,
+        "features": features, "size_fits": chosen["fits"], "field_values": field_values,
+        "primary": str(values.get("allocation") or (plan["primary"] or {}).get("id", "")),
+        "extra": values.getlist("additional") if sent_ports else [a["id"] for a in plan["additional"]],
+        "start": values.get("start") == "1" if values else True, "advanced_error": False,
+        "egg": egg, "meta": meta, "game": game, "fields": fields, "sizes": size_list, "size": size,
+        "important": [f for f in fields if f.important and f.role not in ("eula", "port")],
+        "advanced": [f for f in fields if not f.important and f.role != "eula"],
+        "eula": eggsetup.needs_eula(egg, game, fields), "eula_var": any(f.role == "eula" for f in fields),
+        "nodes": nodes, "node": node, "free": free[:500], "plan": plan, "capacity": capacity,
+        "room_memory": room_memory, "room_disk": room_disk, "users": users, "owner": str(values.get("owner") or owner_default),
+        "image_auto": eggsetup.pick_image(egg["images"], game, version), "checks": checks, "sent": values,
+        "additional": [a["id"] for a in plan["additional"]],
+    }
+
+
+def port_env(form, g: dict, chosen_ports: set[int]) -> tuple[dict[str, int], dict[str, str]]:
+    """Port variables: the value sent (default: the planned port); each must be one of the server's ports."""
+    env, errors = {}, {}
+    for f in eggsetup.port_fields(g["fields"]):
+        raw = str(form.get(f"var__{f.env}", g["plan"]["env"].get(f.env, f.value))).strip()
+        if not raw:
+            continue
+        if not raw.isdigit():
+            errors[f.env] = i18n.t("Bitte eine Portnummer eingeben.")
+            continue
+        if int(raw) not in chosen_ports:
+            errors[f.env] = i18n.t("Port {port} gehört nicht zu diesem Server. Nimm ihn unter „Weitere Ports“ dazu oder wähle einen der Ports des Servers.",
+                                   port=raw)
+        env[f.env] = int(raw)
+    return env, errors
 
 
 @app.post("/admin/servers/new")
@@ -480,8 +645,108 @@ async def admin_server_create(request: Request):
     await check_csrf(request)
     guard_write()
     form = await request.form()
+    if form.get("mode") == "guided":
+        return await create_guided(request, owner, form)
+    return await create_expert(request, owner, form)
+
+
+async def create_guided(request: Request, owner, form):
+    egg_id = str(form.get("egg", ""))
+    c = client()
+    try:
+        g = await guided_context(egg_id, str(form.get("node", "")), form)
+    except AdminKeyMissing:
+        return back("/admin/servers/new", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+    except PteroError as exc:
+        return back("/admin/servers/new", i18n.t("{panel} antwortet nicht wie erwartet: {grund}", grund=str(exc)))
+    if g is None:
+        return back("/admin/servers/new", "Dieses Spiel gibt es im Panel nicht (mehr). Bitte neu wählen.")
+    errors: dict[str, str] = {}
+    name = clean_text(form.get("name", ""), 191)
+    if not name:
+        errors["name"] = i18n.t("Bitte gib dem Server einen Namen.")
+    size = next(z for z in g["sizes"] if z["key"] == g["size"])
+    limits = {"memory": size["memory"], "swap": 0, "disk": size["disk"], "io": 500, "cpu": size["cpu"], "threads": ""}
+    limits = {k: v for k, v in limits.items() if k in c.LIMIT_FIELDS}
+    features = {k: v for k, v in {"databases": 0, "allocations": 0, "backups": 2, "schedules": 0}.items()
+                if k in c.FEATURE_FIELDS}
+    oom = False
+    if form.get("custom_limits") == "1":
+        try:
+            limits, features, oom = parse_limits(form, c)
+        except ValueError as exc:
+            errors["limits"] = str(exc)
+    elif not size["fits"] and form.get("ignore_capacity") != "1":
+        errors["size"] = i18n.t("Diese Größe passt nicht mehr auf die Node. Wähle eine kleinere Größe – oder unter „Erweitert“ trotzdem anlegen.")
+    free = {a["id"]: a for a in g["free"]}
+    allocation = str(form.get("allocation") or (g["plan"]["primary"] or {}).get("id", ""))
+    if allocation not in free:
+        errors["ports"] = i18n.t("Auf der Node ist kein Port frei. Leg oben zuerst Ports an.")
+    if "additional" in form or form.get("has_additional") == "1":
+        additional = [a for a in form.getlist("additional") if a in free and a != allocation][:50]
+    else:
+        additional = [a for a in g["additional"] if a != allocation]
+    chosen_ports = {free[a]["port"] for a in [allocation, *additional] if a in free}
+    ports, port_errors = port_env(form, g, chosen_ports)
+    errors.update(port_errors)
+    eula = form.get("eula") == "1"
+    if g["eula"] and not eula:
+        errors["eula"] = i18n.t("Ohne Zustimmung zur Lizenz startet der Server nicht.")
+    env, var_errors = eggsetup.environment(g["fields"], form, name, ports, eula)
+    errors.update({k: v for k, v in var_errors.items() if k not in errors})
+    version_field = next((f for f in g["fields"] if f.role == "version"), None)
+    image = str(form.get("image", "")).strip()
+    if image not in g["egg"]["images"].values():
+        image = eggsetup.pick_image(g["egg"]["images"], g["game"], env.get(version_field.env, "") if version_field else "")
+    if not image:
+        errors["image"] = i18n.t("Das Egg nennt kein Docker-Image. Bitte im Expertenmodus anlegen.")
+    users = {u["id"] for u in g["users"]}
+    owner_id = str(form.get("owner") or g["owner"])
+    if owner_id not in users:
+        errors["owner"] = i18n.t("Bitte einen Besitzer wählen.")
+    if errors:
+        return await guided_page(request, egg_id, g["node"], form, errors, status=422)
+    start = form.get("start") == "1"
+    eula_file = g["eula"] and not g["eula_var"]           # no EULA variable: Hatchtower writes eula.txt afterwards
+    spec = {"name": name, "description": str(form.get("description", ""))[:2000].strip(), "owner": owner_id,
+            "node": g["node"], "egg": egg_id, "image": image,
+            "startup": str(form.get("startup", "")).strip()[:4000] or g["egg"]["startup"], "environment": env,
+            "limits": limits, "features": features, "oom_disabled": oom, "allocation": allocation,
+            "additional": additional, "start": start and not eula_file}
+    try:
+        ident = await c.create_server(spec)
+    except AdminKeyMissing:
+        return back("/admin/servers/new", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+    except PteroError as exc:
+        audit.record("server.admin.create", result="error", user_id=owner.id, username=owner.username,
+                     ip=ip_of(request), detail={"name": name, "fehler": str(exc)[:300]})
+        return await guided_page(request, egg_id, g["node"], form, {}, status=422,
+                                 panel_error=i18n.t("Das Panel hat den Server nicht angelegt: {grund}", grund=str(exc)))
+    audit.record("server.admin.create", user_id=owner.id, username=owner.username, ip=ip_of(request), server=ident or None,
+                 detail={"name": name, "node": g["node"], "egg": g["egg"]["name"], "port": free[allocation]["port"],
+                         "ram": limits.get("memory"), "speicher": limits.get("disk"), "cpu": limits.get("cpu"),
+                         "groesse": None if form.get("custom_limits") == "1" else g["size"]})
+    if ident:
+        installwatch.add(ident, eula_file, start and eula_file, owner.id, owner.username)
+    app.state.monitor.request_sync()
+    return RedirectResponse(f"/admin/servers/new/done?ident={quote(ident or '')}", status_code=303)
+
+
+@app.get("/admin/servers/new/done", response_class=HTMLResponse)
+async def admin_server_created(request: Request, ident: str = ""):
+    """Right after creating: wait until the server shows up in Hatchtower, then go to its page."""
+    require_owner(request)
+    with db.connect() as con:
+        row = con.execute("SELECT 1 FROM servers WHERE identifier = ? AND present = 1", (ident,)).fetchone()
+    if row:
+        return RedirectResponse(f"/servers/{quote(ident)}?neu=1", status_code=303)
+    app.state.monitor.request_sync()
+    return render(request, "admin_server_done.html", ident=ident)
+
+
+async def create_expert(request: Request, owner, form):
     node, egg = str(form.get("node", "")), str(form.get("egg", ""))
-    target = f"/admin/servers/new?node={node}&egg={egg}"
+    target = f"/admin/servers/new?expert=1&node={node}&egg={egg}"
     c = client()
     try:
         egg_info = await c.admin_egg(egg)
@@ -521,9 +786,9 @@ async def admin_server_create(request: Request):
                  detail={"name": name, "node": node, "egg": egg_info["name"], "port": free[allocation]["port"],
                          "ram": limits.get("memory"), "speicher": limits.get("disk"), "cpu": limits.get("cpu")})
     app.state.monitor.request_sync()
-    return back("/admin/servers/new", i18n.t("Server „{name}“ angelegt (Kennung {ident}). {panel} installiert ihn jetzt; "
-                                             "er erscheint in wenigen Sekunden in der Übersicht.", name=name,
-                                             ident=ident or "?"))
+    return back("/admin/servers/new?expert=1", i18n.t("Server „{name}“ angelegt (Kennung {ident}). {panel} installiert ihn jetzt; "
+                                                      "er erscheint in wenigen Sekunden in der Übersicht.", name=name,
+                                                      ident=ident or "?"))
 
 
 @app.get("/admin/ports", response_class=HTMLResponse)
@@ -556,11 +821,12 @@ async def admin_ports(request: Request, node: str = ""):
 
 @app.post("/admin/ports")
 async def admin_ports_create(request: Request, node: str = Form(""), ip: str = Form(""), alias: str = Form(""),
-                             ports: str = Form("")):
+                             ports: str = Form(""), next: str = Form("")):
     owner = require_owner(request)
     await check_csrf(request)
     guard_write()
     target = f"/admin/ports?node={node}"
+    done = next if next.startswith("/admin/servers/new?") and "//" not in next else None   # back to "Server anlegen"
     try:
         try:
             address = str(ipaddress.ip_address(ip.strip()))
@@ -578,9 +844,9 @@ async def admin_ports_create(request: Request, node: str = Form(""), ip: str = F
         return back(target, str(exc))
     except PteroError as exc:
         return back(target, str(exc))
-    return await run_admin(request, owner, "node.ports.create", target, "Ports angelegt",
+    return await run_admin(request, owner, "node.ports.create", done or target, "Ports angelegt",
                            {"node": node, "ip": address, "alias": alias or None, "ports": port_list},
-                           client().create_allocations(node, address, alias, port_list))
+                           client().create_allocations(node, address, alias, port_list), done=done)
 
 
 @app.post("/admin/ports/delete")

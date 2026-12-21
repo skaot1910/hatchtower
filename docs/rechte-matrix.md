@@ -29,7 +29,7 @@ Grundregeln:
 | `sftp.view` | Dateien ansehen |  | `server.view` | `GET /api/servers/{ident}/files/search`<br>`GET /api/servers/{ident}/folders`<br>`GET /servers/{ident}/files`<br>`POST /api/servers/{ident}/files/reindex` |  |
 | `sftp.download` | Herunterladen |  | `server.view`, `sftp.view` | `GET /servers/{ident}/files/download`<br>`POST /servers/{ident}/files/zip` | Konfigurationsdateien können Passwörter und Zugangsschlüssel enthalten. |
 | `sftp.upload` | Hochladen | ✎ | `server.view`, `sftp.view` | `POST /servers/{ident}/files/upload` |  |
-| `sftp.edit` | Bearbeiten | ✎ | `server.view`, `sftp.view`, `sftp.download` | `GET /servers/{ident}/files/edit`<br>`POST /servers/{ident}/files/edit`<br>`POST /servers/{ident}/files/restore` |  |
+| `sftp.edit` | Bearbeiten | ✎ | `server.view`, `sftp.view`, `sftp.download` | `GET /servers/{ident}/files/edit`<br>`POST /servers/{ident}/eula`<br>`POST /servers/{ident}/files/edit`<br>`POST /servers/{ident}/files/restore` |  |
 | `sftp.rename` | Umbenennen | ✎ | `server.view`, `sftp.view` | `POST /servers/{ident}/files/move`<br>`POST /servers/{ident}/files/rename` |  |
 | `sftp.create_directory` | Ordner anlegen | ✎ | `server.view`, `sftp.view` | `POST /servers/{ident}/files/mkdir` |  |
 | `sftp.delete` | Löschen | ✎ | `server.view`, `sftp.view` | `POST /servers/{ident}/files/delete-many`<br>`POST /servers/{ident}/files/delete` |  |
@@ -133,6 +133,7 @@ Grundregeln:
 | GET | `/servers/{ident}/files/edit` | `sftp.edit` | – | liest | Datei im Editor öffnen |
 | POST | `/servers/{ident}/files/edit` | `sftp.edit` | Formular | schreibt | Datei speichern (alte Fassung als .bak) |
 | POST | `/servers/{ident}/files/restore` | `sftp.edit` | Formular | schreibt | .bak wiederherstellen |
+| POST | `/servers/{ident}/eula` | `sftp.edit` | Formular | schreibt | Minecraft-EULA akzeptieren (eula.txt) und starten |
 | POST | `/servers/{ident}/files/rename` | `sftp.rename` | Formular | schreibt | Umbenennen |
 | POST | `/servers/{ident}/files/mkdir` | `sftp.create_directory` | Formular | schreibt | Ordner anlegen |
 | POST | `/servers/{ident}/files/delete` | `sftp.delete` | Formular | schreibt | Löschen |
@@ -223,7 +224,8 @@ Grundregeln:
 | POST | `/admin/connection/admin-key` | Formular | Optionalen Admin-Key (Schreibrechte) prüfen und speichern; die Prüfung ändert nichts am Panel |
 | POST | `/admin/connection/admin-key/remove` | Formular | Admin-Key entfernen |
 | GET | `/admin/servers` | – | Server → Alle Server (Wege zu Verwalten und Panel-Einstellungen) |
-| GET | `/admin/servers/new` | – | Server → Server anlegen (Node und Egg wählen, dann Formular) |
+| GET | `/admin/servers/new` | – | Server → Server anlegen (geführt: Spiel, Name, Größe; Expertenmodus) |
+| GET | `/admin/servers/new/done` | – | Nach dem Anlegen: warten, bis der Server da ist |
 | POST | `/admin/servers/new` | Formular | Server im Panel anlegen |
 | GET | `/admin/ports` | – | Server → Ports der Nodes |
 | POST | `/admin/ports` | Formular | Ports auf einem Node anlegen |
@@ -300,5 +302,6 @@ Grundregeln:
 | POST | `/admin/system/update-check` | Formular | Nach Updates suchen |
 | POST | `/admin/system/update-channel` | Formular | Vorab-Versionen ein/aus |
 | POST | `/admin/system/update` | Formular | Update starten |
+| POST | `/admin/system/rollback` | Formular | Zurück zur vorherigen Version |
 | GET | `/admin/system/update` | – | Update-Fortschritt |
 | GET | `/api/system/update-status` | – | Update-Status |

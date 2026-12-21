@@ -31,6 +31,38 @@
   {{ c.power(server, not simple_view) }}
 </div>
 
+{% if server.install_state == 'installing' %}
+<section class="card install-state" role="status">
+  <h2 class="card-h">{{ _("Wird installiert …") }}</h2>
+  <p>{{ _("{panel} lädt gerade die Spieldateien herunter und richtet den Server ein. Das dauert je nach Spiel eine bis 15 Minuten, bei großen Steam-Spielen auch länger. Den Fortschritt siehst du in der Konsole.") }}</p>
+  {% if welcome and (welcome.eula or welcome.autostart) %}<p class="small">{{ _("Danach akzeptiert Hatchtower die EULA und startet den Server.") if welcome.eula and welcome.autostart else (_("Danach akzeptiert Hatchtower die EULA.") if welcome.eula else _("Danach startet Hatchtower den Server.")) }}</p>{% endif %}
+</section>
+{% elif server.install_state == 'failed' %}
+<section class="card install-state is-failed" role="alert">
+  <h2 class="card-h">{{ _("Installation fehlgeschlagen") }}</h2>
+  <p>{{ _("Das Installationsskript ist mit einem Fehler beendet worden. Die Meldung steht in der Konsole. Häufige Ursachen: zu wenig Speicherplatz, eine Spielversion, die es nicht gibt, oder ein Download-Server, der gerade nicht erreichbar war.") }}</p>
+  {% if server.can_admin %}<a class="btn btn-primary btn-sm" href="/servers/{{ server.identifier }}/admin#verwaltung">{{ _("Einstellungen prüfen und neu installieren") }}</a>{% endif %}
+</section>
+{% endif %}
+
+{% if welcome %}
+<section class="card welcome-card">
+  <h2 class="card-h">{{ _("So verbindest du dich") }}</h2>
+  <div class="facts">{{ c.join_facts(server) }}</div>
+  <p class="small">{{ _("Im Spiel unter Mehrspieler bzw. Direktverbindung diese Adresse eingeben. Ein Klick auf die Adresse kopiert sie.") }}</p>
+  {% if welcome.ports %}
+  <p class="small">{{ _("Damit Freunde von außerhalb deines Netzes mitspielen können, leite im Router diese Ports an den Rechner {ip} weiter: {ports} ({protokoll}). Zu Hause z. B. FRITZ!Box: Internet → Freigaben → Portfreigaben; auf einem VPS die Firewall öffnen.", ip=welcome.node_ip or '–', ports=welcome.ports|join(', '), protokoll=welcome.protocol) }}</p>
+  {% endif %}
+  {% if welcome.public_missing and welcome.owner %}<p class="small">{{ _("Noch keine öffentliche Adresse eingetragen – oben steht deshalb die Adresse im Heimnetz.") }} <a href="/admin/network">{{ _("Öffentliche Adresse eintragen") }}</a></p>{% endif %}
+  <h3 class="check-area">{{ _("Nächste Schritte") }}</h3>
+  <ul class="next-steps small">
+    {% if welcome.owner %}<li><a href="/admin/users/new">{{ _("Freunde einladen,") }}</a> {{ _("die den Server selbst starten und neu starten dürfen. Zum reinen Mitspielen reicht die Adresse oben.") }}</li>
+    <li><a href="/admin/backups">{{ _("Backups einrichten,") }}</a> {{ _("damit die Welt nicht verloren geht.") }}</li>{% endif %}
+    {% if welcome.owner %}<li><a href="/admin/automation/crash">{{ _("Neustart nach Absturz einschalten") }}</a> {{ _("und Zeitpläne für tägliche Neustarts anlegen.") }}</li>{% endif %}
+  </ul>
+</section>
+{% endif %}
+
 {% if simple_view %}
 <section class="card simple-join">
   <h2 class="card-h">{{ _("Beitreten") }}</h2>
@@ -105,6 +137,7 @@
     <button class="btn btn-ghost btn-sm" id="console-pause" type="button">{{ _("Pause") }}</button>
     <button class="btn btn-ghost btn-sm" id="console-download" type="button">{{ _("Log herunterladen") }}</button>
   </div>
+  {% include "_console_hints.html" %}
   <pre class="console" id="console" data-stream="/servers/{{ server.identifier }}/console/stream" data-name="{{ server.name }}" tabindex="0" aria-live="off"></pre>
   {% if server.can_command %}
   <form class="console-input" id="console-cmd" data-url="/api/servers/{{ server.identifier }}/command" autocomplete="off">

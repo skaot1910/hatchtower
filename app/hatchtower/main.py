@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import (APP_NAME, __version__, audit, automation, backups, db, donations, extras, i18n, inbox, legal, logarchive, logbuffer, mailer, retention, security, notify, setup, statusfeed, themes, updates)
+from . import (APP_NAME, __version__, audit, automation, backups, db, donations, extras, i18n, inbox, installwatch, legal, logarchive, logbuffer, mailer, retention, security, notify, setup, statusfeed, themes, updates)
 from .config import apply_db_values, is_trusted_proxy, load_settings
 from .panels import make_client
 from .monitor import Monitor
@@ -146,12 +146,15 @@ async def lifespan(app: FastAPI):
     app.state.updates.start()
     app.state.backups = backups.BackupManager(app.state, vault, settings)
     app.state.backups.start()
+    app.state.installs = installwatch.InstallWatcher(app.state)
+    app.state.installs.start()
     record_finished_update()
     cleanup_task = asyncio.create_task(retention.run_forever(), name="hatchtower-retention")
     log.info("%s %s gestartet (Modus: %s, Ziel: %s %s)", APP_NAME, __version__, settings.manager_mode,
              settings.panel.name, settings.pterodactyl_url)
     yield
     cleanup_task.cancel()
+    await app.state.installs.stop()
     await app.state.backups.stop()
     await app.state.statusfeed.stop()
     await app.state.updates.stop()

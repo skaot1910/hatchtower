@@ -743,6 +743,18 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE server_meta ADD COLUMN show_players INTEGER NOT NULL DEFAULT 1;
     """,
+    # install state from the panel; what to do once a server created in Hatchtower has been installed
+    """
+    ALTER TABLE servers ADD COLUMN install_state TEXT NOT NULL DEFAULT '';
+    CREATE TABLE install_tasks (
+        identifier  TEXT PRIMARY KEY,
+        accept_eula INTEGER NOT NULL DEFAULT 0,
+        start       INTEGER NOT NULL DEFAULT 0,
+        user_id     INTEGER,
+        username    TEXT,
+        created_at  TEXT NOT NULL
+    );
+    """,
 ]
 
 RETENTION_CHOICES = (1, 3, 7, 14, 30, 60, 90)

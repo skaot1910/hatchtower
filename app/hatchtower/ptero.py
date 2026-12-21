@@ -11,6 +11,7 @@ administration: creating servers, details, limits, startup, ports, reinstall, su
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from dataclasses import dataclass
@@ -67,6 +68,17 @@ class ServerInfo:
     limit_disk: int
     limit_cpu: int
     suspended: bool
+    install_state: str = ""          # "installing", "failed" or "" (installed)
+
+
+def install_state(status: Any) -> str:
+    """Panel status of a server → "installing", "failed" or "" (Pterodactyl, Pelican and Calagopus use the same words)."""
+    status = str(status or "")
+    if status == "installing":
+        return "installing"
+    if status in ("install_failed", "reinstall_failed"):
+        return "failed"
+    return ""
 
 
 OWN_LIMIT_ROUTES = ("/websocket",)
@@ -401,7 +413,8 @@ class PteroClient:
 
     async def admin_users(self) -> list[dict[str, str]]:
         async def load():
-            users = [{"id": str(u.get("id")), "name": u.get("username") or "", "email": u.get("email") or ""}
+            users = [{"id": str(u.get("id")), "name": u.get("username") or "", "email": u.get("email") or "",
+                      "admin": bool(u.get("root_admin"))}
                      for u in await self._admin_pages("/api/application/users")]
             return sorted(users, key=lambda u: u["name"].lower())
         return await self._cached("users", load)
@@ -416,12 +429,13 @@ class PteroClient:
         async def load():
             eggs = []
             if self.settings.panel_type == "pelican":     # Pelican has no nests
-                eggs = [{"id": str(e.get("id")), "name": e.get("name") or "", "group": ""}
+                eggs = [{"id": str(e.get("id")), "name": e.get("name") or "", "group": "",
+                         "description": e.get("description") or ""}
                         for e in await self._admin_pages("/api/application/eggs")]
             else:
                 for nest in await self._admin_pages("/api/application/nests"):
                     eggs += [{"id": str(e.get("id")), "name": e.get("name") or "", "group": nest.get("name") or "",
-                              "nest": str(nest.get("id"))}
+                              "nest": str(nest.get("id")), "description": e.get("description") or ""}
                              for e in await self._admin_pages(f"/api/application/nests/{nest.get('id')}/eggs")]
             return sorted(eggs, key=lambda e: (e["group"].lower(), e["name"].lower()))
         return await self._cached("eggs", load)
@@ -446,6 +460,16 @@ class PteroClient:
                       for a in await self._admin_pages(f"/api/application/nodes/{node_id}/allocations")]
             return sorted(allocs, key=lambda a: (a["ip"], a["port"]))
         return await self._cached(f"allocs:{node_id}", load, 60)
+
+    async def node_capacity(self, node_id: str) -> dict[str, int | None]:
+        """RAM and disk of a node in MiB: what may be handed out (None = unlimited) and what servers already got."""
+        async def load():
+            a = ((await self._admin("GET", f"/api/application/nodes/{node_id}")) or {}).get("attributes") or {}
+            used = a.get("allocated_resources") or {}
+            return {"memory": _allowed(a.get("memory"), a.get("memory_overallocate")),
+                    "disk": _allowed(a.get("disk"), a.get("disk_overallocate")),
+                    "memory_used": _num(used.get("memory")), "disk_used": _num(used.get("disk"))}
+        return await self._cached(f"capacity:{node_id}", load, 30)
 
     async def create_allocations(self, node_id: str, ip: str, alias: str, ports: list[str]) -> None:
         """Create ports on a node; ports are single ports or ranges like "27015-27020"."""
@@ -497,7 +521,7 @@ class PteroClient:
 
     async def delete_server(self, srv: dict, force: bool = False) -> None:
         await self._admin("DELETE", f"/api/application/servers/{srv['ref']}" + ("/force" if force else ""))
-        self.forget_admin_cache("allocs")
+        self.forget_admin_cache("allocs", "capacity")
 
     async def create_server(self, spec: dict) -> str:
         """Create a server. spec: name, description, owner, node, egg, image, startup, environment, limits,
@@ -515,7 +539,7 @@ class PteroClient:
             "allocation": {"default": int(spec["allocation"]), "additional": [int(a) for a in spec.get("additional", [])]},
             "start_on_completion": bool(spec.get("start")), "skip_scripts": bool(spec.get("skip_install")),
         })
-        self.forget_admin_cache("allocs")
+        self.forget_admin_cache("allocs", "capacity")
         return ((data or {}).get("attributes") or {}).get("identifier", "")
 
     async def admin_check(self) -> list[dict[str, Any]]:
@@ -665,6 +689,14 @@ def _error_text(response: httpx.Response, source: str | None = None, translate=N
     return text
 
 
+def _allowed(total: Any, overallocate: Any) -> int | None:
+    """What a node may hand out: total plus the overallocation in percent; -1 (or 0 total) = no limit."""
+    total, over = _num(total), _num(overallocate)
+    if total <= 0 or over < 0:
+        return None
+    return total * (100 + over) // 100
+
+
 def _num(value: Any, default: int = 0) -> int:
     try:
         return int(value)
@@ -733,8 +765,17 @@ def _admin_egg(a: dict[str, Any]) -> dict[str, Any]:
         images = {a["docker_image"]: a["docker_image"]}
     variables = [_variable(i.get("attributes") or {})
                  for i in ((a.get("relationships") or {}).get("variables") or {}).get("data") or []]
+    startup_config = (a.get("config") or {}).get("startup")
+    if isinstance(startup_config, str):
+        try:
+            startup_config = json.loads(startup_config)
+        except ValueError:
+            startup_config = {}
+    done = (startup_config or {}).get("done") if isinstance(startup_config, dict) else ""
     return {"id": str(a.get("id")), "name": a.get("name") or "", "startup": a.get("startup") or "",
-            "images": dict(images), "variables": [v for v in variables if v["env"]]}
+            "images": dict(images), "variables": [v for v in variables if v["env"]],
+            "description": a.get("description") or "", "features": list(a.get("features") or []),
+            "done": done if isinstance(done, str) else (done[0] if isinstance(done, list) and done else "")}
 
 
 def _parse_server(attrs: dict[str, Any]) -> ServerInfo:
@@ -765,4 +806,5 @@ def _parse_server(attrs: dict[str, Any]) -> ServerInfo:
         limit_disk=int(limits.get("disk") or 0),
         limit_cpu=int(limits.get("cpu") or 0),
         suspended=bool(attrs.get("suspended", False)),
+        install_state=install_state(attrs.get("status")),
     )

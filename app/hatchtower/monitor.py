@@ -240,8 +240,8 @@ class Monitor:
                     """
                     INSERT INTO servers (identifier, ptero_id, uuid, name, node_id, egg, allocations,
                         primary_ip, primary_port, limit_memory, limit_disk, limit_cpu, suspended, present,
-                        startup_name, startup_password_enc, synced_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                        startup_name, startup_password_enc, synced_at, install_state)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
                     ON CONFLICT(identifier) DO UPDATE SET
                         ptero_id = excluded.ptero_id, uuid = excluded.uuid, name = excluded.name,
                         node_id = excluded.node_id, egg = excluded.egg, allocations = excluded.allocations,
@@ -250,12 +250,13 @@ class Monitor:
                         limit_cpu = excluded.limit_cpu, suspended = excluded.suspended, present = 1,
                         startup_name = COALESCE(excluded.startup_name, servers.startup_name),
                         startup_password_enc = COALESCE(excluded.startup_password_enc, servers.startup_password_enc),
-                        synced_at = excluded.synced_at
+                        synced_at = excluded.synced_at, install_state = excluded.install_state
                     """,
                     (
                         s.identifier, s.ptero_id, s.uuid, s.name, s.node_id, s.egg, json.dumps(s.allocations),
                         s.primary_ip, s.primary_port, s.limit_memory, s.limit_disk, s.limit_cpu,
                         int(s.suspended), name, self.vault.encrypt(password) if password else None, now,
+                        s.install_state,
                     ),
                 )
         self.last_sync = now

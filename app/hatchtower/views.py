@@ -108,8 +108,13 @@ def server_view(row, user: UserContext, vault: Vault, tz: str, public_host: str 
     ident = row["identifier"]
     state = row["state"] or "unknown"
     stale = is_stale(row["updated_at"])
+    install = row["install_state"] if "install_state" in row.keys() else ""
     if row["suspended"]:
         state_label = t("gesperrt")
+    elif install == "installing":
+        state, state_label = "installing", t("wird installiert")
+    elif install == "failed":
+        state, state_label = "install_failed", t("Installation fehlgeschlagen")
     elif stale:
         # Letzter bekannter Zustand ist veraltet: nicht so tun, als liefe alles
         state, state_label = "unknown", t("keine aktuellen Daten")
@@ -189,15 +194,16 @@ def server_view(row, user: UserContext, vault: Vault, tz: str, public_host: str 
         "can_files": user.can(ident, "sftp.view"),
         "can_manage": user.can(ident, "server.manage"),
         "can_admin": user.can(ident, "admin.view"),
-        "can_start": user.can(ident, "power.start"),
-        "can_stop": user.can(ident, "power.stop"),
-        "can_restart": user.can(ident, "power.restart"),
-        "can_kill": user.is_owner and not user.read_only,
+        "can_start": user.can(ident, "power.start") and not install,
+        "can_stop": user.can(ident, "power.stop") and not install,
+        "can_restart": user.can(ident, "power.restart") and not install,
+        "can_kill": user.is_owner and not user.read_only and not install,
         "can_command": user.can(ident, "console.command"),
         "players_now": row["players"] if running and row["players"] is not None else None,
         "allocations": json.loads(row["allocations"] or "[]"),
         "tags": parse_tags(row["tags"]),
         "on_status": bool(row["on_status"]),
+        "install_state": install,
         "favorite": False,
     }
 

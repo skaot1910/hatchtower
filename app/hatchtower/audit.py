@@ -23,6 +23,8 @@ ACTION_LABELS = {
     "system.update_check": "Nach Updates gesucht",
     "system.update_start": "Update angestoßen",
     "system.rollback_start": "Zurück zur vorherigen Version angestoßen",
+    "server.install": "Installation abgeschlossen (EULA, Start)",
+    "server.eula": "EULA akzeptiert",
     "system.update_channel": "Vorab-Versionen umgeschaltet",
     "system.update": "Update installiert",
     "system.support": "Support-Bericht erstellt",
