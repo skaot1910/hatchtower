@@ -48,7 +48,7 @@ jobs:
           pip install "$(grep '^ruff==' tests/requirements.txt)"
           ruff check app tests --select F,E9 --per-file-ignores "tests/*:F811"
       - name: shellcheck
-        run: shellcheck -S warning installer/get.sh installer/install.sh installer/hatchtower proxmox/install.sh tools/release.sh
+        run: shellcheck -S warning installer/get.sh installer/install.sh installer/hatchtower installer/rollback.sh proxmox/install.sh tools/release.sh
 
   e2e:
     name: E2E (browser)
