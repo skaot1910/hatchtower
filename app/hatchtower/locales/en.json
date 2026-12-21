@@ -2662,7 +2662,21 @@
   "Unterstützen": "Support us",
   "Unterstützerliste": "Supporter list",
   "Währung": "Currency",
-  "Zur Statusseite": "Go to status page"
+  "Zur Statusseite": "Go to status page",
+  "Zurück zur vorherigen Version": "Back to the previous version",
+  "Vor dem letzten Update lief Version {v} (ersetzt am {datum}). Läuft mit der aktuellen Version etwas nicht, kannst du zu ihr zurückkehren.": "Before the last update, version {v} was running (replaced on {datum}). If something doesn't work with the current version, you can go back to it.",
+  "Die Datenbank bleibt, wie sie ist: Benutzer, Einstellungen und Protokolle bleiben erhalten.": "The database stays as it is: users, settings and logs are kept.",
+  "Jetzt auf Version {v} zurückgehen? Die Oberfläche ist dabei etwa eine Minute nicht erreichbar.": "Go back to version {v} now? The interface will be unavailable for about a minute.",
+  "Ich möchte zu Version {v} zurückgehen.": "I want to go back to version {v}.",
+  "Auf {v} zurückgehen": "Go back to {v}",
+  "Danach bietet Hatchtower die neuere Version wieder als Update an. Zurück geht es immer nur um ein Update.": "Afterwards Hatchtower offers the newer version as an update again. You can only go back by one update.",
+  "Es ist keine vorherige Version gespeichert. Nach dem nächsten Update kannst du hier mit einem Klick zur bisherigen Version zurückkehren, falls die neue Probleme macht.": "No previous version is kept. After the next update you can go back to the version before it here with one click if the new one causes problems.",
+  "Hatchtower geht zur vorherigen Version zurück": "Hatchtower is going back to the previous version",
+  "Es ist keine vorherige Version zum Zurückgehen vorhanden.": "There is no previous version to go back to.",
+  "Bitte bestätige, dass du zur vorherigen Version zurückgehen willst.": "Please confirm that you want to go back to the previous version.",
+  "Auf dem Server als root:": "On the server as root:",
+  "Zurück zur vorherigen Version angestoßen": "Rollback to the previous version started",
+  "Das Update hat die Datenbank umgebaut, die ältere Version versteht sie nicht mehr. Beim Zurückgehen wird deshalb die Sicherung von vor dem Update eingespielt: Alles, was seit {datum} geändert wurde (Benutzer, Einstellungen, Zeitpläne, Protokolle), geht verloren. Die aktuelle Datenbank wird vorher gesichert. Danach meldest du dich neu an.": "The update changed the database, and the older version no longer understands it. Going back therefore restores the backup from before the update: everything changed since {datum} (users, settings, schedules, logs) is lost. The current database is backed up first. Afterwards you sign in again."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",

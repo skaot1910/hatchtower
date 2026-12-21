@@ -156,11 +156,14 @@ async def admin_system(request: Request):
 
 @app.get("/admin/updates", response_class=HTMLResponse)
 async def admin_updates(request: Request):
+    from .routes_extra import schema_version
     require_owner(request)
     record_finished_update()
+    rollback = updates.rollback_info(schema_version())
     return render(request, "admin_updates.html",
                   upd=app.state.updates, upd_checked=fmt_dt(app.state.updates.checked_at, settings.timezone),
                   upd_cooldown=app.state.updates.cooldown_left(), upd_helper=updates.helper_installed(),
+                  rollback=rollback, rollback_replaced=fmt_dt(rollback["replaced"], settings.timezone) if rollback else "",
                   upd_running=updates.read_state(settings.data_dir).get("state") in ("requested", "running"),
                   upd_notes=updates.notes_html(app.state.updates.notes) if app.state.updates.notes else "",
                   upd_published=fmt_dt(app.state.updates.published_at, settings.timezone) if app.state.updates.published_at else "",

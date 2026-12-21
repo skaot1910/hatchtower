@@ -53,6 +53,31 @@
   </form>
 </section>
 
+<section class="card" id="zurueck">
+  <h2 class="card-h">{{ _("Zurück zur vorherigen Version") }}</h2>
+  {% if rollback %}
+  <p>{{ _("Vor dem letzten Update lief Version {v} (ersetzt am {datum}). Läuft mit der aktuellen Version etwas nicht, kannst du zu ihr zurückkehren.", v=rollback.version, datum=rollback_replaced or '–') }}{% if rollback.prerelease %} <span class="tag tag-pre">{{ _("Vorab-Version") }}</span>{% endif %}</p>
+  {% if rollback.restore %}
+  <div class="alert">{{ _("Das Update hat die Datenbank umgebaut, die ältere Version versteht sie nicht mehr. Beim Zurückgehen wird deshalb die Sicherung von vor dem Update eingespielt: Alles, was seit {datum} geändert wurde (Benutzer, Einstellungen, Zeitpläne, Protokolle), geht verloren. Die aktuelle Datenbank wird vorher gesichert. Danach meldest du dich neu an.", datum=rollback_replaced or '–') }}</div>
+  {% else %}
+  <p class="faint small">{{ _("Die Datenbank bleibt, wie sie ist: Benutzer, Einstellungen und Protokolle bleiben erhalten.") }}</p>
+  {% endif %}
+  {% if upd_helper and not upd_running %}
+  <form method="post" action="/admin/system/rollback" class="form"
+        data-confirm="{{ _("Jetzt auf Version {v} zurückgehen? Die Oberfläche ist dabei etwa eine Minute nicht erreichbar.", v=rollback.version) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="check"><input type="checkbox" name="confirm" value="1" required> {{ _("Ich möchte zu Version {v} zurückgehen.", v=rollback.version) }}</label>
+    <button class="btn btn-ghost btn-sm" type="submit">{{ _("Auf {v} zurückgehen", v=rollback.version) }}</button>
+  </form>
+  {% elif not upd_helper %}
+  <p class="faint small">{{ _("Auf dem Server als root:") }} <span class="mono">hatchtower rollback</span></p>
+  {% endif %}
+  <p class="faint small">{{ _("Danach bietet Hatchtower die neuere Version wieder als Update an. Zurück geht es immer nur um ein Update.") }}</p>
+  {% else %}
+  <p class="faint small">{{ _("Es ist keine vorherige Version gespeichert. Nach dem nächsten Update kannst du hier mit einem Klick zur bisherigen Version zurückkehren, falls die neue Probleme macht.") }}</p>
+  {% endif %}
+</section>
+
 {% if upd.available and upd_notes %}
 <section class="card" id="neu">
   <h2 class="card-h">{{ _("Neu in Version {v}", v=upd.latest) }}{% if upd.latest_is_prerelease %} <span class="tag tag-pre">{{ _("Vorab-Version") }}</span>{% endif %}{% if upd_published %} <span class="faint small">· {{ upd_published }}</span>{% endif %}</h2>

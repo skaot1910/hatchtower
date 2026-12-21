@@ -9,6 +9,7 @@
 #                                      oder HATCHTOWER_PRERELEASES=1; =0 schaltet sie für diesen Aufruf ab)
 #   hatchtower update --check         nur nachsehen, ob es eine neue Version gibt
 #   hatchtower update <paket.tar.gz>  ein vorhandenes Paket installieren
+#   hatchtower rollback [--yes]       zurück auf die vorherige Version (vor dem letzten Update)
 #   hatchtower github-token [--remove]   Lese-Token hinterlegen (nur für ein privates Repository nötig)
 set -euo pipefail
 APP_DIR=/opt/hatchtower
@@ -41,6 +42,23 @@ if [ "${1:-}" = "update" ]; then
   exec bash "$DIR/installer/install.sh" --update
 fi
 
+# Back to the version before the last update. Runs from a copy: the script replaces the installer folder.
+run_rollback() {
+  [ -f "$APP_DIR/installer/rollback.sh" ] || { echo "This version cannot roll back yet."; return 1; }
+  local copy; copy="$(mktemp /tmp/hatchtower-rollback.XXXX)"
+  cp "$APP_DIR/installer/rollback.sh" "$copy"
+  local rc=0; bash "$copy" "$@" || rc=$?
+  rm -f "$copy"
+  return $rc
+}
+
+if [ "${1:-}" = "rollback" ]; then
+  need_root
+  shift
+  run_rollback "$@"
+  exit $?
+fi
+
 # Vom Dienst hatchtower-update.service aufgerufen, wenn in der Weboberfläche „Update installieren“
 # gedrückt wurde (die Oberfläche selbst hat keine Root-Rechte und legt nur eine Anfrage-Datei ab).
 if [ "${1:-}" = "run-update-request" ]; then
@@ -51,19 +69,29 @@ if [ "${1:-}" = "run-update-request" ]; then
   STATUS=/var/lib/hatchtower-update
   REQ="$DATA/update.request"; STATE="$STATUS/update.state"; LOG="$STATUS/update.log"
   [ -f "$REQ" ] || [ -L "$REQ" ] || exit 0
+  # The request only chooses between update and rollback (never read through a symlink)
+  KIND=update
+  [ -f "$REQ" ] && [ ! -L "$REQ" ] && [ "$(head -c 20 "$REQ" | tr -d '[:space:]')" = "rollback" ] && KIND=rollback
   rm -f "$REQ"
   install -d -o root -g hatchtower -m 750 "$STATUS"
   FROM="$(cat "$APP_DIR/VERSION" 2>/dev/null || echo ?)"
   STARTED="$(date -u +%Y-%m-%dT%H:%M:%S+00:00)"
   write_state() {
-    printf 'state=%s\nfrom=%s\nto=%s\nstarted=%s\nfinished=%s\n' "$1" "$FROM" "${2:-}" "$STARTED" "${3:-}" > "$STATE.tmp"
+    printf 'state=%s\nkind=%s\nfrom=%s\nto=%s\nstarted=%s\nfinished=%s\n' "$1" "$KIND" "$FROM" "${2:-}" "$STARTED" \
+      "${3:-}" > "$STATE.tmp"
     chown root:hatchtower "$STATE.tmp"; chmod 640 "$STATE.tmp"; mv -f "$STATE.tmp" "$STATE"
   }
   install -m 640 -o root -g hatchtower /dev/null "$LOG"
   write_state running
   export HATCHTOWER_REPO="${HATCHTOWER_REPO:-$(repo)}"
   [ -n "$HATCHTOWER_REPO" ] || unset HATCHTOWER_REPO
-  if bash "$APP_DIR/installer/get.sh" --update >>"$LOG" 2>&1; then
+  if [ "$KIND" = rollback ]; then
+    if run_rollback --yes >>"$LOG" 2>&1; then
+      write_state "done" "$(cat "$APP_DIR/VERSION" 2>/dev/null)" "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)"
+    else
+      write_state failed "" "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)"
+    fi
+  elif bash "$APP_DIR/installer/get.sh" --update >>"$LOG" 2>&1; then
     write_state "done" "$(cat "$APP_DIR/VERSION" 2>/dev/null)" "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)"
   else
     write_state failed "" "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)"

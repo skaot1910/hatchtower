@@ -252,13 +252,36 @@ def read_state(data_dir: Path) -> dict:
     if state.get("state") == "running" and _interrupted(state.get("started", "")):
         state["state"] = "interrupted"
     if request.exists():
-        state = {**state, "state": "requested"}
+        try:
+            kind = "rollback" if request.read_text().strip() == "rollback" else "update"
+        except OSError:
+            kind = "update"
+        state = {**state, "state": "requested", "kind": kind}
     try:
         text = ANSI.sub("", log_file.read_text(errors="replace"))
         state["log"] = "\n".join(text.splitlines()[-60:])
     except OSError:
         state["log"] = ""
     return state
+
+
+_ROLLBACK_VERSION = re.compile(r"^\d+\.\d+\.\d+(-(pre|rc)\.\d+)?$")
+
+
+def rollback_info(schema: int) -> dict | None:
+    """The version before the last update, if install.sh kept it (rollback.env, written by root).
+    schema = current PRAGMA user_version; restore = the backup from before the update must be restored
+    (the update changed the database, the older version would not understand it)."""
+    try:
+        text = (STATUS_DIR / "rollback.env").read_text()
+    except OSError:
+        return None
+    info = dict(line.partition("=")[::2] for line in text.splitlines() if "=" in line)
+    version, prev_schema = info.get("version", ""), info.get("schema", "")
+    if not _ROLLBACK_VERSION.match(version) or not prev_schema.isdigit() or version == __version__:
+        return None
+    return {"version": version, "replaced": info.get("replaced", ""), "restore": schema > int(prev_schema),
+            "prerelease": is_prerelease(version)}
 
 
 def request_update(data_dir: Path, target: str) -> bool:

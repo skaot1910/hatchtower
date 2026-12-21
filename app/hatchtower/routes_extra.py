@@ -1783,6 +1783,29 @@ async def admin_update_start(request: Request):
     return RedirectResponse("/admin/system/update", status_code=303)
 
 
+def schema_version() -> int:
+    with db.connect() as con:
+        return con.execute("PRAGMA user_version").fetchone()[0]
+
+
+@app.post("/admin/system/rollback")
+async def admin_rollback_start(request: Request, confirm: str = Form("")):
+    """Back to the version before the last update (hatchtower rollback, run by the update helper as root)."""
+    from . import updates
+    owner = require_owner(request)
+    await check_csrf(request)
+    info = updates.rollback_info(schema_version())
+    if not updates.helper_installed() or info is None:
+        return back("/admin/updates#zurueck", "Es ist keine vorherige Version zum Zurückgehen vorhanden.")
+    if confirm != "1":
+        return back("/admin/updates#zurueck", "Bitte bestätige, dass du zur vorherigen Version zurückgehen willst.")
+    if not updates.request_update(settings.data_dir, "rollback"):
+        return RedirectResponse("/admin/system/update", status_code=303)
+    owner_audit(request, owner, "system.rollback_start",
+                detail={"von": __version__, "auf": info["version"], "datenbank_zurueck": info["restore"] or None})
+    return RedirectResponse("/admin/system/update", status_code=303)
+
+
 @app.get("/admin/system/update", response_class=HTMLResponse)
 async def admin_update_page(request: Request):
     from . import updates

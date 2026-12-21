@@ -109,7 +109,9 @@ chown root:hatchtower "$ENV_FILE"; chmod 640 "$ENV_FILE"
 
 # --- Backup vor dem Update -------------------------------------------------
 OLD_VERSION="$(cat "$APP_DIR/VERSION" 2>/dev/null || true)"
-BK=""
+BK=""; PREV_SCHEMA=""
+# What "hatchtower rollback" goes back to; written again only once this update has started successfully
+rm -f "$UPDATE_DIR/rollback.env"
 if [ "$FRESH" -eq 0 ] && [ -f "$DATA_DIR/hatchtower.db" ]; then
   BK="$BACKUP_DIR/vor-update-$(date +%F_%H-%M).db"
   say "Backing up the database: $BK"
@@ -119,6 +121,7 @@ if [ "$FRESH" -eq 0 ] && [ -f "$DATA_DIR/hatchtower.db" ]; then
     fail "Could not back up the database, nothing was changed. Please try the update again."
   fi
   chown -h hatchtower:hatchtower "$BK"
+  PREV_SCHEMA="$(sqlite3 "$BK" "PRAGMA user_version" 2>/dev/null || echo "")"
   # Nur die letzten fünf Sicherungen vor Updates behalten
   ls -1t "$BACKUP_DIR"/vor-update-*.db 2>/dev/null | tail -n +6 | while read -r old; do rm -f -- "$old"; done
 fi
@@ -134,7 +137,10 @@ chmod -R go-w "$APP_DIR/app.new" "$APP_DIR/installer.new"
 rm -rf "$APP_DIR/app.old"
 [ -d "$APP_DIR/app" ] && mv "$APP_DIR/app" "$APP_DIR/app.old"
 mv "$APP_DIR/app.new" "$APP_DIR/app"
-rm -rf "$APP_DIR/installer"; mv "$APP_DIR/installer.new" "$APP_DIR/installer"
+# Keep the previous installer next to app.old: "hatchtower rollback" puts both back
+rm -rf "$APP_DIR/installer.old"
+[ -d "$APP_DIR/installer" ] && mv "$APP_DIR/installer" "$APP_DIR/installer.old"
+mv "$APP_DIR/installer.new" "$APP_DIR/installer"
 echo "$VERSION" > "$APP_DIR/VERSION"
 # Lizenztext von Hatchtower (AGPL-3.0) mitliefern
 [ -f "$SRC/LICENSE" ] && install -m 644 "$SRC/LICENSE" "$APP_DIR/LICENSE"
@@ -220,6 +226,15 @@ if [ "$ok" -ne 1 ]; then
   fi
   journalctl -u "$SERVICE" -n 30 --no-pager || true
   fail "Hatchtower does not start. See the log above."
+fi
+
+# Remember the previous version for "hatchtower rollback" (System → Updates shows it, too)
+if [ "$FRESH" -eq 0 ] && [ -n "$OLD_VERSION" ] && [ "$OLD_VERSION" != "$VERSION" ] && [ -n "$BK" ] \
+   && [ -n "$PREV_SCHEMA" ] && [ -d "$APP_DIR/app.old" ] && [ -d "$APP_DIR/installer.old" ]; then
+  printf 'version=%s\nschema=%s\nbackup=%s\nreplaced=%s\n' "$OLD_VERSION" "$PREV_SCHEMA" "$BK" \
+    "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" > "$UPDATE_DIR/rollback.env.tmp"
+  chown root:hatchtower "$UPDATE_DIR/rollback.env.tmp"; chmod 640 "$UPDATE_DIR/rollback.env.tmp"
+  mv -f "$UPDATE_DIR/rollback.env.tmp" "$UPDATE_DIR/rollback.env"
 fi
 
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"

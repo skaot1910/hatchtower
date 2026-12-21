@@ -422,6 +422,7 @@ ROUTES: tuple[Route, ...] = (
     R("POST", "/admin/system/update-check", "owner", "Nach Updates suchen", csrf="form"),
     R("POST", "/admin/system/update-channel", "owner", "Vorab-Versionen ein/aus", csrf="form"),
     R("POST", "/admin/system/update", "owner", "Update starten", csrf="form"),
+    R("POST", "/admin/system/rollback", "owner", "Zurück zur vorherigen Version", csrf="form"),
     R("GET", "/admin/system/update", "owner", "Update-Fortschritt"),
     R("GET", "/api/system/update-status", "owner", "Update-Status"),
 )
