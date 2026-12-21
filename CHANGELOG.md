@@ -3,6 +3,34 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.43.2-pre.3 – 2026-12-22
+
+Database migration 43 runs on its own.
+
+**Creating servers, guided**
+- New guided "Create server" for every egg: pick the game from tiles (eggs of one game such as the Minecraft
+  variants are grouped, with a recommendation), give it a name, choose small/medium/large with RAM, disk and CPU in
+  GB and – for well-known games – a rough player count. Node, ports, Docker image and startup variables are filled
+  in automatically; everything stays changeable under "Advanced". The previous form is kept as expert mode
+- The validation rules of the egg decide the kind of field (switch, choice, number, text) and are checked in
+  Hatchtower with clear messages; the form keeps everything entered and marks the field instead of starting over
+- Password, server name, version, player slots and world come first with plain-language help; the server name is
+  used as the in-game name, required admin passwords are generated, port variables get free ports of the server
+- Checks before creating: admin key, read-write mode, free ports (with a button to create the missing ones) and
+  free RAM/disk on the node; the node with the most room is chosen
+- Minecraft: the Java image matches the game version, the EULA is asked for while creating and accepted once the
+  panel has installed the server, then the server starts
+- After creating, the server page shows "Installing …" (starting is blocked) or "Installation failed", how to
+  connect (address, ports and protocol to forward in the router) and the next steps
+- The console shows hints for well-known start problems: EULA not accepted (with a button), wrong Java version,
+  port in use, out of memory, disk full, SteamCMD download failed
+- Owners get a "First steps" checklist on the overview; an empty overview leads to creating the first server
+
+**Updates**
+- Roll back to the previous version under System → Updates or with `hatchtower rollback`. Updates now keep the
+  previous program next to the new one; if the update changed the database, the backup from before the update is
+  restored (the page says so first), otherwise the database stays. Available after the next update
+
 ## 0.43.2-pre.2 – 2026-12-02
 
 - End-to-end browser tests (Playwright) for sign-in, overview, console, power, files, the simple view and the admin
