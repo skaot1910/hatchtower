@@ -1862,3 +1862,7 @@ details.advanced[open] > summary { margin-bottom: 10px; }
 .pill.state-install_failed .dot { background: var(--red); }
 .server-card.state-installing { box-shadow: inset 0 3px 0 var(--amber), var(--shadow-card); }
 .server-card.state-install_failed { box-shadow: inset 0 3px 0 var(--red), var(--shadow-card); }
+.first-steps-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.first-steps-list li span { display: inline-block; width: 1.2em; color: var(--muted); }
+.first-steps-list li.is-done { color: var(--muted); }
+.first-steps-list li.is-done span { color: var(--green); }

@@ -223,6 +223,7 @@ Grundregeln:
 | POST | `/admin/connection/nodes` | Formular | Abweichende Wings-Adressen |
 | POST | `/admin/connection/admin-key` | Formular | Optionalen Admin-Key (Schreibrechte) prüfen und speichern; die Prüfung ändert nichts am Panel |
 | POST | `/admin/connection/admin-key/remove` | Formular | Admin-Key entfernen |
+| POST | `/dashboard/first-steps/hide` | Formular | Übersicht: Checkliste „Erste Schritte“ ausblenden |
 | GET | `/admin/servers` | – | Server → Alle Server (Wege zu Verwalten und Panel-Einstellungen) |
 | GET | `/admin/servers/new` | – | Server → Server anlegen (geführt: Spiel, Name, Größe; Expertenmodus) |
 | GET | `/admin/servers/new/done` | – | Nach dem Anlegen: warten, bis der Server da ist |

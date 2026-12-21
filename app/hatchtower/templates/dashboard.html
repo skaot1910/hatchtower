@@ -58,9 +58,20 @@
 </div>
 {% endfor %}
 
+{% if first_steps %}
+<section class="card first-steps">
+  <h2 class="card-h">{{ _("Erste Schritte") }}</h2>
+  <ul class="first-steps-list">
+    {% for s in first_steps %}<li class="{{ 'is-done' if s.done else '' }}"><span aria-hidden="true">{{ '✓' if s.done else '○' }}</span> {% if s.done %}{{ s.text }}{% else %}<a href="{{ s.href }}">{{ s.text }}</a>{% endif %}</li>{% endfor %}
+  </ul>
+  <form method="post" action="/dashboard/first-steps/hide" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-ghost btn-sm" type="submit">{{ _("Ausblenden") }}</button></form>
+</section>
+{% endif %}
+
 {% if not servers %}
 <div class="empty">
   <h2>{{ _("Noch keine Server sichtbar") }}</h2>
+  {% if user.is_owner and settings.admin_key and not settings.read_only and monitor.healthy %}<p><a class="btn btn-primary" href="/admin/servers/new">{{ _("Ersten Server anlegen") }}</a></p>{% endif %}
   <p class="muted">{% if user.is_owner %}{{ _("Das Monitoring liest die Server gerade aus {panel}. Lade die Seite in ein paar Sekunden neu.") }}{% else %}{{ _("Dir wurden noch keine Server freigegeben.") }}{% endif %}</p>
 </div>
 {% endif %}

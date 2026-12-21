@@ -215,6 +215,7 @@ ROUTES: tuple[Route, ...] = (
       "Optionalen Admin-Key (Schreibrechte) prüfen und speichern; die Prüfung ändert nichts am Panel", csrf="form",
       form={"admin_key": "ptla_" + "b" * 43}),
     R("POST", "/admin/connection/admin-key/remove", "owner", "Admin-Key entfernen", csrf="form"),
+    R("POST", "/dashboard/first-steps/hide", "owner", "Übersicht: Checkliste „Erste Schritte“ ausblenden", csrf="form"),
     R("GET", "/admin/servers", "owner", "Server → Alle Server (Wege zu Verwalten und Panel-Einstellungen)"),
     R("GET", "/admin/servers/new", "owner", "Server → Server anlegen (geführt: Spiel, Name, Größe; Expertenmodus)",
       query={"egg": "5"}),

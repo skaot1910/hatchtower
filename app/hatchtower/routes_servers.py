@@ -48,9 +48,44 @@ async def dashboard(request: Request, als: int | None = None):
     servers = load_servers(view_user)
     down = app.state.monitor.down_since
     return render(request, "dashboard.html", servers=servers, preview=preview,
+                  first_steps=first_steps(servers) if user.is_owner and not preview else None,
                   new_servers=pending_reviews() if user.is_owner and not preview else [],
                   new_users=pending_users() if user.is_owner and not preview else [],
                   fmt_down_since=fmt_dt(down, settings.timezone) if down else None)
+
+
+FIRST_STEPS_HIDDEN = "first_steps_hidden"
+
+
+def first_steps(servers: list) -> list[dict] | None:
+    """Checklist for owners until everything is done or hidden: what makes Hatchtower useful, each with its link."""
+    if db.get_setting(FIRST_STEPS_HIDDEN) == "1":
+        return None
+    with db.connect() as con:
+        users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        jobs = con.execute("SELECT COUNT(*) FROM backup_jobs").fetchone()[0]
+    steps = [
+        {"done": True, "text": i18n.t("Mit {panel} verbunden"), "href": "/admin/connection"},
+        {"done": bool(settings.admin_key) and not settings.read_only,
+         "text": i18n.t("Server anlegen können: Admin-Key hinterlegen und Modus „Lesen und steuern“"),
+         "href": "/admin/connection#admin-key"},
+        {"done": bool(servers), "text": i18n.t("Ersten Server anlegen"), "href": "/admin/servers/new"},
+        {"done": bool(db.get_setting("public_host")), "text": i18n.t("Öffentliche Adresse eintragen, damit Spieler die richtige Adresse sehen"),
+         "href": "/admin/network"},
+        {"done": jobs > 0, "text": i18n.t("Backups einrichten"), "href": "/admin/backups"},
+        {"done": users > 1, "text": i18n.t("Freunde einladen"), "href": "/admin/users/new"},
+    ]
+    return None if all(s["done"] for s in steps) else steps
+
+
+@app.post("/dashboard/first-steps/hide")
+async def first_steps_hide(request: Request):
+    user = current_user(request)
+    await check_csrf(request)
+    if not user.is_owner:
+        deny(request, user, "first_steps")
+    db.set_setting(FIRST_STEPS_HIDDEN, "1", user.id)
+    return back("/", "Die Checkliste ist ausgeblendet.")
 
 
 @app.get("/api/overview")

@@ -2832,7 +2832,15 @@
   "EULA akzeptiert, der Server startet.": "EULA accepted, the server is starting.",
   "EULA akzeptiert. Jemand mit Startrecht kann den Server jetzt starten.": "EULA accepted. Someone allowed to start it can start the server now.",
   "Dieses Spiel gibt es im Panel nicht (mehr). Bitte neu wählen.": "This game isn't (or no longer) in the panel. Please pick again.",
-  "Jedes Spiel braucht im Panel ein „Egg“: eine Vorlage, die sagt, wie der Server installiert und gestartet wird. Fertige Eggs für fast alle Spiele gibt es kostenlos. Lade die JSON-Datei des Spiels herunter und importiere sie in {panel} (Admin-Bereich → Nests bzw. Eggs → Importieren). Danach erscheint das Spiel hier.": "Every game needs an “egg” in the panel: a template that says how the server is installed and started. Ready-made eggs for almost every game are free. Download the game's JSON file and import it in {panel} (admin area → Nests or Eggs → Import). After that the game shows up here."
+  "Jedes Spiel braucht im Panel ein „Egg“: eine Vorlage, die sagt, wie der Server installiert und gestartet wird. Fertige Eggs für fast alle Spiele gibt es kostenlos. Lade die JSON-Datei des Spiels herunter und importiere sie in {panel} (Admin-Bereich → Nests bzw. Eggs → Importieren). Danach erscheint das Spiel hier.": "Every game needs an “egg” in the panel: a template that says how the server is installed and started. Ready-made eggs for almost every game are free. Download the game's JSON file and import it in {panel} (admin area → Nests or Eggs → Import). After that the game shows up here.",
+  "Mit {panel} verbunden": "Connected to {panel}",
+  "Server anlegen können: Admin-Key hinterlegen und Modus „Lesen und steuern“": "Be able to create servers: add an admin key and use mode “Read and control”",
+  "Ersten Server anlegen": "Create your first server",
+  "Öffentliche Adresse eintragen, damit Spieler die richtige Adresse sehen": "Enter the public address so players see the right one",
+  "Backups einrichten": "Set up backups",
+  "Freunde einladen": "Invite friends",
+  "Die Checkliste ist ausgeblendet.": "The checklist is hidden.",
+  "Erste Schritte": "First steps"
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",

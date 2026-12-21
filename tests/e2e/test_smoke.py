@@ -107,8 +107,28 @@ def test_simple_view_for_friend(browser, target):
 @pytest.mark.parametrize("path", ["/admin/users", "/admin/users/1", "/admin/groups", "/admin/automation",
                                   "/admin/automation/history", "/admin/backups", "/admin/backups/new",
                                   "/admin/backups/stored", "/admin/audit", "/admin/system", "/admin/updates",
-                                  "/admin/appearance", "/admin/connection", "/account", "/notifications"])
+                                  "/admin/appearance", "/admin/connection", "/account", "/notifications",
+                                  "/admin/servers/new", "/admin/servers/new?expert=1"])
 def test_admin_pages_render(owner, path):
     response = owner.goto(path)
     assert response.status == 200, f"{path}: HTTP {response.status}"
+    no_errors(owner)
+
+
+def test_guided_create_form(owner):
+    """Pick a game, fill in the name: the form keeps working in the browser (nothing is created)."""
+    owner.goto("/admin/servers/new")
+    tiles = owner.locator("#game-grid [data-game]")
+    if tiles.count() == 0:
+        pytest.skip("no admin key on this instance")
+    owner.fill("#game-search", "zzzz-kein-spiel")
+    expect(owner.locator("#game-none")).to_be_visible()
+    owner.fill("#game-search", "")
+    tiles.first.locator("a").first.click()
+    owner.fill("[data-name-source]", "E2E Testwelt")
+    target = owner.locator("[data-name-target]")
+    if target.count():
+        expect(target.first).to_have_value(re.compile("E2E Testwelt"))
+    owner.locator("details.advanced > summary").click()
+    expect(owner.locator("select[name=allocation]")).to_be_visible()
     no_errors(owner)

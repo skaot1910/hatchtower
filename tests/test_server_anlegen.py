@@ -105,3 +105,12 @@ def test_ports_anlegen_fuehrt_zurueck(world):
     r = post(world, world.ids["olga"], "/admin/ports", {"node": "1", "ip": "10.0.0.1", "ports": "25566",
                                                         "next": "https://example.com/"})
     assert r.headers["location"].startswith("/admin/ports?node=1")
+
+
+def test_erste_schritte_fuer_owner(world):
+    owner = world.client(world.ids["olga"])
+    page = owner.get("/").text
+    assert "Erste Schritte" in page and 'href="/admin/network">' in page
+    r = post(world, world.ids["olga"], "/dashboard/first-steps/hide", {})
+    assert "ausgeblendet" in unquote(r.headers["location"])
+    assert "Erste Schritte" not in owner.get("/").text
