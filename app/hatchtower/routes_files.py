@@ -13,7 +13,7 @@ from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from starlette.datastructures import UploadFile as FormFile
 
-from . import (audit, downloads, fileindex, i18n, security, zipdownload)
+from . import (audit, configfiles, downloads, fileindex, i18n, security, zipdownload)
 from .ptero import PteroError
 from .views import fmt_dt, fmt_size
 from .main import (Forbidden, app, back, check_csrf, check_csrf_header, current_user, get_server_or_deny, ip_of, render,
@@ -50,7 +50,9 @@ async def files_page(request: Request, ident: str, dir: str = "/"):
         f["size_text"] = fmt_size(f["size"]) if f["is_file"] else ""
         f["modified_text"] = fmt_dt(f["modified_at"], settings.timezone)
         f["editable"] = f["is_file"] and f["size"] <= MAX_EDIT_BYTES and looks_editable(f["name"], f.get("mimetype", ""))
+        f["config"] = configfiles.describe(f["name"]) if f["is_file"] else None
     return render(request, "files.html", server=server, files=files, directory=directory, crumbs=crumbs,
+                  config_files=[f for f in files if f["config"]],
 
                   parent=posixpath.dirname(directory) if directory != "/" else None, error=error,
                   can_download=user.can(ident, "sftp.download"), can_upload=user.can(ident, "sftp.upload"),

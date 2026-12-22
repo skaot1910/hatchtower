@@ -114,3 +114,19 @@ def test_erste_schritte_fuer_owner(world):
     r = post(world, world.ids["olga"], "/dashboard/first-steps/hide", {})
     assert "ausgeblendet" in unquote(r.headers["location"])
     assert "Erste Schritte" not in owner.get("/").text
+
+
+def test_einstellungsdateien_markiert(world, monkeypatch):
+    async def listing(ident, directory):
+        return [{"name": n, "is_file": True, "size": 10, "modified_at": None, "mimetype": "text/plain"}
+                for n in ("server.properties", "latest.log")]
+    monkeypatch.setattr(world.ptero, "list_files", listing)
+    page = world.client(world.ids["olga"]).get("/servers/srv-a/files").text
+    assert "Hier stellst du den Server ein:" in page and "Haupteinstellungen von Minecraft" in page
+    assert page.count('class="tag tag-config"') == 1
+
+
+def test_begriffe_und_fragezeichen(world):
+    owner = world.client(world.ids["olga"])
+    assert 'id="egg"' in owner.get("/glossar").text
+    assert 'class="glossary"' in owner.get("/admin/servers/new?egg=5").text

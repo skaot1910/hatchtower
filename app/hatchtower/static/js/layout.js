@@ -119,7 +119,13 @@
       if (box.hidden || document.hidden) return;
       fetch(box.dataset.presence, { credentials: "same-origin", headers: { Accept: "text/html" } })
         .then(function (r) { return r.ok ? r.text() : null; })
-        .then(function (html) { if (html !== null) box.innerHTML = html; })
+        .then(function (html) {
+          if (html === null) return;
+          var open = box.querySelector("details.presence-details[open]") !== null;   // keep it open across reloads
+          box.innerHTML = html;
+          var details = box.querySelector("details.presence-details");
+          if (details && open) details.open = true;
+        })
         .catch(function () { /* next try in a few seconds */ });
     }
     setInterval(reload, 10000);

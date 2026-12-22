@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_glossary.html" as gl with context %}
 {% import "_admin.html" as ad with context %}
 {% block title %}{{ _("Panel-Einstellungen") }} · {{ server.name }} · {{ brand.name }}{% endblock %}
 {% block content %}
@@ -56,7 +57,7 @@
 </div>
 
 <section class="card" id="ports">
-  <h2 class="card-h">{{ _("Ports") }}</h2>
+  <h2 class="card-h">{{ _("Ports") }} {{ gl.term("port") }}</h2>
   {% if not rights['admin.build'] %}{{ ad.missing_right("Ressourcen und Ports") }}{% endif %}
   <form method="post" action="/servers/{{ server.identifier }}/admin/ports" class="form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -89,7 +90,7 @@
 </section>
 
 <section class="card" id="start">
-  <h2 class="card-h">{{ _("Startparameter") }}</h2>
+  <h2 class="card-h">{{ _("Startparameter") }} {{ gl.term("startvar") }}</h2>
   {% if not rights['admin.startup'] %}{{ ad.missing_right("Startparameter") }}{% endif %}
   {% if owner and ready and eggs %}
   <form method="get" action="/servers/{{ server.identifier }}/admin#start" class="inline-form egg-switch">

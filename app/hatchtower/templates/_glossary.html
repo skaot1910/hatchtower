@@ -1,0 +1,2 @@
+{# "?" next to a technical word: a short explanation without JavaScript (details/summary) #}
+{% macro term(key) %}{% set g = glossary.get(key) %}{% if g %}<details class="glossary"><summary aria-label="{{ _("Erklärung: {begriff}", begriff=_(g[0])) }}">?</summary><span class="glossary-pop" role="note"><strong>{{ _(g[0]) }}:</strong> {{ _(g[1]) }} <a href="/glossar#{{ key }}">{{ _("Alle Begriffe") }}</a></span></details>{% endif %}{% endmacro %}

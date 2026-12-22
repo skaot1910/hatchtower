@@ -14,6 +14,8 @@
 </div>
 {% if p.reason %}<p class="presence-reason">{{ p.reason }}</p>{% endif %}
 {% endif %}
+<details class="presence-details">
+<summary>{{ _("Wie Hatchtower die Spieler erkennt") }}</summary>
 <p class="faint small">{{ _("Die Quellen werden der Reihe nach gefragt; die erste, die etwas weiß, entscheidet. Query und Konsole zählen genau, der Traffic ist nur eine Schätzung.") }}</p>
 
 <div class="presence-sources">
@@ -57,6 +59,7 @@
     {{ _("Als belegt gilt: dreifacher Leerlauf und mindestens 3 KB/s darüber.") }}</p>
   </section>
 </div>
+</details>
 
 <h3 class="presence-history-h">{{ _("Verlauf") }} <span class="faint small">{{ _("letzte Wechsel, 30 Tage aufbewahrt") }}</span></h3>
 {% if p.history %}

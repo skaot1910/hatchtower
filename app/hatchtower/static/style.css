@@ -1849,8 +1849,9 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
 .input-row { display: flex; gap: 8px; align-items: center; }
 .input-row input { flex: 1; min-width: 0; }
 .eula-check { margin-top: 12px; align-items: flex-start; }
-details.advanced > summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
-details.advanced[open] > summary { margin-bottom: 10px; }
+details.advanced > summary, details.presence-details > summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
+details.advanced[open] > summary, details.presence-details[open] > summary { margin-bottom: 10px; }
+details.presence-details { margin: 8px 0 14px; }
 .install-state { border-left: 3px solid var(--amber); }
 .install-state.is-failed { border-left-color: var(--red); }
 .welcome-card { border-left: 3px solid var(--green); }
@@ -1866,3 +1867,16 @@ details.advanced[open] > summary { margin-bottom: 10px; }
 .first-steps-list li span { display: inline-block; width: 1.2em; color: var(--muted); }
 .first-steps-list li.is-done { color: var(--muted); }
 .first-steps-list li.is-done span { color: var(--green); }
+.setup-question { border: 1px solid var(--line-2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.setup-question p { margin: 0; flex-basis: 100%; }
+details.glossary { display: inline-block; position: relative; vertical-align: middle; font-weight: 400; }
+details.glossary > summary { list-style: none; cursor: pointer; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--muted); font-size: 11.5px; font-weight: 700; display: inline-grid; place-items: center; line-height: 1; }
+details.glossary > summary::-webkit-details-marker { display: none; }
+details.glossary[open] > summary { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-line); }
+.glossary-pop { position: absolute; z-index: 30; top: 24px; left: -8px; width: min(300px, 80vw); background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius-sm); padding: 10px 12px; box-shadow: var(--shadow-card); font-size: 13px; color: var(--text); line-height: 1.5; text-transform: none; letter-spacing: normal; }
+.glossary-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; margin: 0; }
+.glossary-list dt { font-weight: 600; color: var(--strong); scroll-margin-top: 80px; }
+.glossary-list dd { margin: 0; color: var(--muted); line-height: 1.55; }
+@media (max-width: 600px) { .glossary-list { grid-template-columns: minmax(0, 1fr); } .glossary-list dd { margin-bottom: 6px; } }
+.tag-config { color: var(--accent-text); background: var(--accent-bg); }
+.file-hint { display: block; margin-left: 26px; }

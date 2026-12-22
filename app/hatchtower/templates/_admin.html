@@ -1,4 +1,5 @@
 {# Building blocks for server administration (optional admin key) #}
+{% import "_glossary.html" as gl with context %}
 
 {# Why the forms are locked: no admin key or read-only mode #}
 {% macro unavailable(reason, owner) %}
@@ -61,7 +62,7 @@
 
 {# Docker image: list of the egg, current image; owners may enter another one #}
 {% macro image_fields(images, current, owner) %}
-<label>{{ _("Docker-Image") }}
+<label><span>{{ _("Docker-Image") }} {{ gl.term("image") }}</span>
   <select name="image">
     {% for label, image in images.items() %}<option value="{{ image }}" {% if image == current %}selected{% endif %}>{{ label }}{% if label != image %} ({{ image }}){% endif %}</option>{% endfor %}
     {% if current and current not in images.values() %}<option value="{{ current }}" selected>{{ current }} ({{ _("aktuell") }})</option>{% endif %}

@@ -92,6 +92,7 @@ ROUTES: tuple[Route, ...] = (
     R("POST", "/logout", "login", "Abmelden", csrf="form"),
     R("GET", "/logos/{filename}", "login", "Serverlogos"),
     R("GET", "/about", "login", "Über Hatchtower, Paketliste"),
+    R("GET", "/glossar", "login", "Begriffe kurz erklärt (Egg, Node, Port …)"),
     R("GET", "/about/licenses.txt", "login", "Lizenztexte"),
     R("GET", "/account", "login", "Eigenes Konto"),
     R("POST", "/account/theme", "login", "Eigenes Theme", csrf="form", form={"theme": "hell"}),

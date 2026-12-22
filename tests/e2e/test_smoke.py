@@ -108,7 +108,8 @@ def test_simple_view_for_friend(browser, target):
                                   "/admin/automation/history", "/admin/backups", "/admin/backups/new",
                                   "/admin/backups/stored", "/admin/audit", "/admin/system", "/admin/updates",
                                   "/admin/appearance", "/admin/connection", "/account", "/notifications",
-                                  "/admin/servers/new", "/admin/servers/new?expert=1"])
+                                  "/admin/servers/new", "/admin/servers/new?expert=1", "/glossar",
+                                  "/setup?step=admin"])
 def test_admin_pages_render(owner, path):
     response = owner.goto(path)
     assert response.status == 200, f"{path}: HTTP {response.status}"

@@ -177,19 +177,22 @@ def admin_back(target: str, message: str) -> RedirectResponse:
 
 
 @app.post("/admin/connection/admin-key")
-async def admin_key_save(request: Request, admin_key: str = Form(""), next: str = Form("/admin/connection")):
-    """Store the optional admin key after checking which rights it has (the check changes nothing)."""
+async def admin_key_save(request: Request, admin_key: str = Form(""), next: str = Form("/admin/connection"),
+                         use_app_key: str = Form("")):
+    """Store the optional admin key after checking which rights it has (the check changes nothing).
+    use_app_key=1: the stored application key also serves as admin key, if it was given write rights
+    (one key less to create; reading still goes through the read-only code paths)."""
     owner = require_owner(request)
     await check_csrf(request)
-    key = admin_key.strip()
+    key = settings.app_key if use_app_key == "1" else admin_key.strip()
     if not settings.configured:
         return admin_back(next, "Bitte zuerst die Verbindung zum Panel speichern.")
     if not key:
         return admin_back(next, "Bitte den Admin-Key eintragen.")
-    if key in (settings.app_key, settings.client_key):
+    if use_app_key != "1" and key in (settings.app_key, settings.client_key):
         return admin_back(next, "Das ist einer der bereits gespeicherten Keys. Für die Server-Administration bitte einen "
                                 "eigenen Key mit Schreibrechten anlegen.")
-    problem = setup.key_problem(key, settings.panel.app_prefix)
+    problem = None if use_app_key == "1" else setup.key_problem(key, settings.panel.app_prefix)
     if problem:
         return admin_back(next, problem)
     try:
@@ -203,6 +206,9 @@ async def admin_key_save(request: Request, admin_key: str = Form(""), next: str 
                  username=owner.username, ip=ip_of(request),
                  detail={"fehlende_rechte": [r["need"] for r in missing] or None, "gespeichert": not missing})
     if missing:
+        if use_app_key == "1":
+            return admin_back(next, i18n.t("Der Application-Key hat nicht genug Rechte ({rechte}). Gib ihm diese Rechte im Panel oder leg einen eigenen Admin-Key an.",
+                                           rechte=", ".join(r["need"] for r in missing)))
         return admin_back(next, i18n.t("Nicht gespeichert: Dem Key fehlen Rechte ({rechte}).",
                                        rechte=", ".join(r["need"] for r in missing)))
     setup.save_values({"admin_key": key}, vault, owner.id)

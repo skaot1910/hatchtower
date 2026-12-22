@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Begriffe") }} · {{ brand.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ _("Begriffe") }}</h1><p class="muted">{{ _("Die Fachwörter rund um Gameserver, kurz erklärt.") }}</p></div></div>
+<section class="card">
+  <dl class="glossary-list">
+    {% for key, g in glossary|dictsort(by='value') %}
+    <dt id="{{ key }}">{{ _(g[0]) }}</dt><dd>{{ _(g[1]) }}</dd>
+    {% endfor %}
+  </dl>
+</section>
+{% endblock %}

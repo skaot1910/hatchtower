@@ -298,6 +298,12 @@ def third_party() -> list[dict]:
 LICENSE_FILE = Path(__file__).resolve().parents[2] / "THIRD_PARTY_LICENSES.txt"
 
 
+@app.get("/glossar", response_class=HTMLResponse)
+async def glossary_page(request: Request):
+    current_user(request)
+    return render(request, "glossary.html")
+
+
 @app.get("/about", response_class=HTMLResponse)
 async def about_page(request: Request):
     current_user(request)   # Paketliste mit Versionen nur für Angemeldete

@@ -96,6 +96,7 @@ Grundregeln:
 | POST | `/logout` | Formular | Abmelden |
 | GET | `/logos/{filename}` | – | Serverlogos |
 | GET | `/about` | – | Über Hatchtower, Paketliste |
+| GET | `/glossar` | – | Begriffe kurz erklärt (Egg, Node, Port …) |
 | GET | `/about/licenses.txt` | – | Lizenztexte |
 | GET | `/account` | – | Eigenes Konto |
 | POST | `/account/theme` | Formular | Eigenes Theme |

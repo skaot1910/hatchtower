@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import (APP_NAME, __version__, audit, automation, backups, db, donations, extras, i18n, inbox, installwatch, legal, logarchive, logbuffer, mailer, retention, security, notify, setup, statusfeed, themes, updates)
+from . import (APP_NAME, __version__, audit, automation, backups, db, donations, extras, glossary, i18n, inbox, installwatch, legal, logarchive, logbuffer, mailer, retention, security, notify, setup, statusfeed, themes, updates)
 from .config import apply_db_values, is_trusted_proxy, load_settings
 from .panels import make_client
 from .monitor import Monitor
@@ -36,7 +36,7 @@ notify.SECRET_KEY = settings.secret_key
 throttle = security.LoginThrottle()
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals.update(app_name=APP_NAME, version=__version__, settings=settings, _=i18n.t,
-                             languages=i18n.LANGUAGES, all_themes=themes.THEMES)
+                             languages=i18n.LANGUAGES, all_themes=themes.THEMES, glossary=glossary.TERMS)
 LANG_COOKIE = "hatchtower_lang"
 PUBLIC_LANGUAGE = "en"   # login page and other public pages until a language is chosen there
 # Cache parameter for CSS/JS without showing the version number. It also covers the file contents, so a deploy

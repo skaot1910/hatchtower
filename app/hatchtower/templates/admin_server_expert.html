@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_glossary.html" as gl with context %}
 {% import "_admin.html" as ad with context %}
 {% block title %}{{ _("Server anlegen (Expertenmodus)") }} · {{ brand.name }}{% endblock %}
 {% block content %}
@@ -21,12 +22,12 @@
     <input type="hidden" name="expert" value="1">
     <fieldset class="plain" {% if not nodes or not eggs %}disabled{% endif %}>
       <div class="form-grid">
-        <label>{{ _("Node") }}
+        <label><span>{{ _("Node") }} {{ gl.term("node") }}</span>
           <select name="node" required>
             {% for n in nodes %}<option value="{{ n.id }}" {% if n.id == node %}selected{% endif %}>{{ n.name }}</option>{% endfor %}
           </select>
         </label>
-        <label>{{ _("Egg (Spiel)") }}
+        <label><span>{{ _("Egg (Spiel)") }} {{ gl.term("egg") }}</span>
           <select name="egg" required>
             {% for e in eggs %}<option value="{{ e.id }}" {% if e.id == egg %}selected{% endif %}>{% if e.group %}{{ e.group }} · {% endif %}{{ e.name }}</option>{% endfor %}
           </select>
@@ -77,7 +78,7 @@
       <h3 class="check-area">{{ _("Ressourcen") }}</h3>
       {{ ad.limit_fields(c, {'memory': 2048, 'swap': 0, 'disk': 10240, 'io': 500, 'cpu': 100, 'threads': ''}, {'databases': 0, 'allocations': 0, 'backups': 1, 'schedules': 0}, true) }}
 
-      <h3 class="check-area">{{ _("Startparameter") }}</h3>
+      <h3 class="check-area">{{ _("Startparameter") }} {{ gl.term("startvar") }}</h3>
       <label>{{ _("Startbefehl") }}<textarea name="startup" rows="3" class="mono" spellcheck="false">{{ egg_info.startup }}</textarea></label>
       {{ ad.image_fields(egg_info.images, egg_info.images.values()|first if egg_info.images else '', true) }}
       {{ ad.variable_fields(egg_info.variables) }}

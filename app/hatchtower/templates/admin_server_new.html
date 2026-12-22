@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_glossary.html" as gl with context %}
 {% import "_admin.html" as ad with context %}
 {% block title %}{{ _("Server anlegen") }} · {{ brand.name }}{% endblock %}
 
@@ -92,7 +93,7 @@
   <p class="faint" id="game-none" hidden>{{ _("Kein Spiel gefunden.") }}</p>
   <details class="server-guide">
     <summary>{{ _("Dein Spiel fehlt?") }}</summary>
-    <p class="muted small">{{ _("Jedes Spiel braucht im Panel ein „Egg“: eine Vorlage, die sagt, wie der Server installiert und gestartet wird. Fertige Eggs für fast alle Spiele gibt es kostenlos. Lade die JSON-Datei des Spiels herunter und importiere sie in {panel} (Admin-Bereich → Nests bzw. Eggs → Importieren). Danach erscheint das Spiel hier.") }}</p>
+    <p class="muted small">{{ _("Jedes Spiel braucht im Panel ein „Egg“: eine Vorlage, die sagt, wie der Server installiert und gestartet wird. Fertige Eggs für fast alle Spiele gibt es kostenlos. Lade die JSON-Datei des Spiels herunter und importiere sie in {panel} (Admin-Bereich → Nests bzw. Eggs → Importieren). Danach erscheint das Spiel hier.") }} {{ gl.term("egg") }}</p>
     <p class="small"><a href="https://github.com/pelican-eggs/games-steamcmd" target="_blank" rel="noopener noreferrer">pelican-eggs/games-steamcmd</a> ·
       <a href="https://github.com/pelican-eggs/games-standalone" target="_blank" rel="noopener noreferrer">pelican-eggs/games-standalone</a> ·
       <a href="https://github.com/pelican-eggs/minecraft" target="_blank" rel="noopener noreferrer">pelican-eggs/minecraft</a></p>
@@ -139,7 +140,7 @@
 
   {% if g.important or g.eula %}
   <section class="card">
-    <h2 class="card-h">{{ _("3. Einstellungen für das Spiel") }}</h2>
+    <h2 class="card-h">{{ _("3. Einstellungen für das Spiel") }} {{ gl.term("startvar") }}</h2>
     {% for f in g.important %}{{ field(f, g.sent, errs) }}{% endfor %}
     {% if g.eula %}
     <label class="check eula-check{% if errs.get('eula') %} has-error{% endif %}"><input type="checkbox" name="eula" value="1" required {% if g.sent.get('eula') == '1' %}checked{% endif %}>
@@ -154,11 +155,11 @@
       <summary>{{ _("Erweitert: Node, Ports, Docker-Image, Startbefehl, Limits und weitere Startvariablen") }}</summary>
       <p class="faint small">{{ _("Alles hier ist schon passend ausgefüllt. Ändere es nur, wenn du weißt, was du tust.") }}</p>
 
-      <h3 class="check-area">{{ _("Node") }}</h3>
+      <h3 class="check-area">{{ _("Node") }} {{ gl.term("node") }}</h3>
       <p class="small">{% for n in g.nodes %}{% if n.id == g.node %}<strong>{{ n.name }}</strong>{% else %}<a href="/admin/servers/new?egg={{ g.egg.id }}&node={{ n.id }}">{{ n.name }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
       <p class="faint small">{{ _("Die Node ist der Rechner, auf dem der Server läuft. Gewählt ist die mit dem meisten freien Platz.") }}</p>
 
-      <h3 class="check-area">{{ _("Ports") }}</h3>
+      <h3 class="check-area">{{ _("Ports") }} {{ gl.term("port") }}</h3>
       {% if g.free %}
       <input type="hidden" name="has_additional" value="1">
       <div class="form-grid">
@@ -179,7 +180,7 @@
       {{ err(errs, 'ports') }}
 
       <h3 class="check-area">{{ _("Technik") }}</h3>
-      <label>{{ _("Docker-Image") }}
+      <label><span>{{ _("Docker-Image") }} {{ gl.term("image") }}</span>
         <select name="image">
           <option value="">{{ _("Automatisch (passend zum Spiel): {image}", image=g.image_auto) }}</option>
           {% for label, image in g.egg.images.items() %}<option value="{{ image }}" {% if g.sent.get('image') == image %}selected{% endif %}>{{ label }}{% if label != image %} ({{ image }}){% endif %}</option>{% endfor %}
@@ -204,7 +205,7 @@
       {% if not g.size_fits %}<label class="check"><input type="checkbox" name="ignore_capacity" value="1"> {{ _("Trotzdem anlegen, auch wenn die Größe nicht mehr auf die Node passt") }}</label>{% endif %}
 
       {% if g.advanced %}
-      <h3 class="check-area">{{ _("Weitere Startvariablen") }}</h3>
+      <h3 class="check-area">{{ _("Weitere Startvariablen") }} {{ gl.term("startvar") }}</h3>
       {% for f in g.advanced %}{{ field(f, g.field_values, errs) }}{% endfor %}
       {% endif %}
     </details>

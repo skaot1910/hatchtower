@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, AsyncIterator
@@ -666,7 +667,9 @@ class PteroClient:
 
 
 def _error_text(response: httpx.Response, source: str | None = None, translate=None) -> str:
-    """Fehlermeldung aus einer Panel- oder Wings-Antwort, ohne Rohdaten durchzureichen."""
+    """Fehlermeldung aus einer Panel- oder Wings-Antwort, ohne Rohdaten durchzureichen: zuerst ein Satz, der sagt,
+    was los ist und was hilft, dahinter in Klammern das Technische (HTTP-Code, Meldung, Request-ID)."""
+    translate = translate or t
     detail = request_id = ""
     try:
         body = response.json()
@@ -681,12 +684,66 @@ def _error_text(response: httpx.Response, source: str | None = None, translate=N
     except ValueError:
         pass
     source = source or ("Wings" if request_id or "/upload/" in str(response.request.url) else panel_name())
-    text = (translate or t)("{quelle} antwortet mit HTTP {code}", quelle=source, code=response.status_code)
+    text = translate("{quelle} antwortet mit HTTP {code}", quelle=source, code=response.status_code)
     if detail:
         text += f": {detail[:200]}"
     if request_id:
         text += f" (Request-ID {request_id})"
-    return text
+    explain = _explain(response.status_code, detail, source, translate)
+    return f"{explain} ({text})" if explain else text
+
+
+# Validation messages of Laravel (Pterodactyl, Pelican) in plain words; the field name stays as the panel says it
+_VALIDATION: tuple[tuple[re.Pattern, str], ...] = (
+    (re.compile(r"The (?P<feld>.+?) (?:variable )?field is required", re.I), "„{feld}“ fehlt."),
+    (re.compile(r"The (?P<feld>.+?) (?:variable )?(?:may|must) not be greater than (?P<n>\d+) characters", re.I),
+     "„{feld}“ darf höchstens {n} Zeichen lang sein."),
+    (re.compile(r"The (?P<feld>.+?) (?:variable )?(?:may|must) not be greater than (?P<n>\d+)", re.I),
+     "„{feld}“ darf höchstens {n} sein."),
+    (re.compile(r"The (?P<feld>.+?) (?:variable )?must be at least (?P<n>\d+)", re.I), "„{feld}“ muss mindestens {n} sein."),
+    (re.compile(r"The (?P<feld>.+?) (?:variable )?format is invalid", re.I), "„{feld}“ hat nicht das erwartete Format."),
+    (re.compile(r"The (?P<feld>.+?) (?:variable )?must be an integer", re.I), "„{feld}“ muss eine ganze Zahl sein."),
+    (re.compile(r"The (?P<feld>.+?) (?:variable )?must be a number", re.I), "„{feld}“ muss eine Zahl sein."),
+    (re.compile(r"The selected (?P<feld>.+?) is invalid", re.I), "Der gewählte Wert für „{feld}“ gibt es nicht (mehr)."),
+    (re.compile(r"The (?P<feld>.+?) has already been taken", re.I), "„{feld}“ ist schon vergeben."),
+    (re.compile(r"NoViableAllocation|no (?:free|available) allocation", re.I), "Auf der Node ist kein passender Port frei."),
+    (re.compile(r"NoViableNode|insufficient (?:memory|disk)", re.I), "Keine Node hat genug freien RAM oder Speicher."),
+    (re.compile(r"allocation .*(?:already|currently) (?:assigned|in use)", re.I), "Der Port gehört schon einem anderen Server."),
+)
+
+
+def _explain(status: int, detail: str, source: str, translate) -> str:
+    """A sentence for the usual answers of panel and Wings; "" when the status says nothing more than the code."""
+    if status == 401:
+        return translate("{quelle} nimmt den API-Key nicht (mehr) an – vielleicht wurde er im Panel gelöscht. Unter System → Panel neu hinterlegen.",
+                         quelle=source)
+    if status == 403:
+        if "ip address" in detail.lower():
+            return translate("Der API-Key darf von der Adresse dieses Servers aus nicht benutzt werden. Trag die IP im Panel beim Key unter „Allowed IPs“ ein.")
+        return translate("Dafür fehlen dem API-Key in {quelle} die Rechte.", quelle=source)
+    if status == 404:
+        return translate("Das gibt es in {quelle} nicht (mehr) – vielleicht wurde es gerade gelöscht oder umbenannt.", quelle=source)
+    if status == 409:
+        if "install" in detail.lower():
+            return translate("Der Server wird gerade installiert. Bitte warten, bis die Installation fertig ist.")
+        return translate("Der Server ist gerade beschäftigt, z. B. mit einer Installation, einem Backup oder einer Übertragung. Bitte gleich noch einmal versuchen.")
+    if status == 413:
+        return translate("Das ist zu groß für {quelle}.", quelle=source)
+    if status == 422:
+        for pattern, text in _VALIDATION:
+            m = pattern.search(detail)
+            if m:
+                return translate("{quelle} hat die Angaben abgelehnt: {grund}", quelle=source,
+                                 grund=translate(text, **m.groupdict()))
+        return translate("{quelle} hat die Angaben abgelehnt.", quelle=source)
+    if status == 429:
+        return translate("Zu viele Anfragen an {quelle} in kurzer Zeit. Bitte eine Minute warten.", quelle=source)
+    if status == 500:
+        return translate("In {quelle} ist ein interner Fehler aufgetreten. Meist hilft es, es gleich noch einmal zu versuchen; sonst steht der Grund im Log von {quelle}.",
+                         quelle=source)
+    if status in (502, 503, 504):
+        return translate("{quelle} ist gerade nicht erreichbar oder überlastet. Bitte gleich noch einmal versuchen.", quelle=source)
+    return ""
 
 
 def _allowed(total: Any, overallocate: Any) -> int | None:

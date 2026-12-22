@@ -17,8 +17,9 @@ def test_fehler_haben_einen_unuebersetzten_logtext():
         response = httpx.Response(404, json={"errors": [{"detail": "gone"}]},
                                   request=httpx.Request("GET", "http://panel/api"))
         exc = ptero.response_error(response, "Wings")
-        assert str(exc) == "Wings responds with HTTP 404: gone" and exc.status == 404
-        assert exc.log_text == "Wings antwortet mit HTTP 404: gone"
+        assert str(exc).endswith("(Wings responds with HTTP 404: gone)") and exc.status == 404
+        assert exc.log_text.startswith("Das gibt es in Wings nicht (mehr)")
+        assert exc.log_text.endswith("(Wings antwortet mit HTTP 404: gone)")
         assert ptero.PteroError("Text").log_text == "Text"
     finally:
         i18n._current.reset(token)

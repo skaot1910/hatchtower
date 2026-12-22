@@ -16,7 +16,8 @@
     <ol>
       <li>{{ _("Im Pterodactyl-Panel oben rechts auf das") }} <strong>{{ _("Zahnrad") }}</strong> {{ _("(Admin-Bereich) klicken.") }}</li>
       <li>{{ _("Links") }} <strong>{{ _("Application API") }}</strong> {{ _("öffnen, dann") }} <strong>{{ _("Create New") }}</strong>.</li>
-      <li>{{ _("Als Beschreibung z. B. „Hatchtower“ eintragen und") }} <strong>{{ _("alle Rechte auf „Read“") }}</strong> {{ _("stellen. Hatchtower braucht hier nichts anderes.") }}</li>
+      <li>{{ _("Als Beschreibung z. B. „Hatchtower“ eintragen und") }} <strong>{{ _("alle Rechte auf „Read“") }}</strong> {{ _("stellen. Hatchtower braucht hier nichts anderes.") }}
+        <span class="faint small">{{ _("Willst du mit Hatchtower auch Server anlegen? Dann stell Servers und Allocations gleich auf „Read & Write“ – dann reicht dieser Key später auch als Admin-Key und du sparst dir einen.") }}</span></li>
       <li>{{ _("Speichern und den Key kopieren. Er beginnt mit") }} <span class="mono">ptla_</span> {{ _("und wird nur einmal angezeigt.") }}</li>
     </ol>
   </div>
@@ -24,7 +25,8 @@
     <strong>{{ _("So bekommst du den Application-API-Key") }}</strong>
     <ol>
       <li>{{ _("Im Pelican-Panel in den") }} <strong>{{ _("Admin-Bereich") }}</strong> {{ _("wechseln und links") }} <strong>{{ _("API Keys") }}</strong> {{ _("öffnen.") }}</li>
-      <li>{{ _("Einen neuen Key anlegen, als Beschreibung z. B. „Hatchtower“, und") }} <strong>{{ _("alle Rechte auf „Read“") }}</strong> {{ _("stellen. Hatchtower braucht hier nichts anderes.") }}</li>
+      <li>{{ _("Einen neuen Key anlegen, als Beschreibung z. B. „Hatchtower“, und") }} <strong>{{ _("alle Rechte auf „Read“") }}</strong> {{ _("stellen. Hatchtower braucht hier nichts anderes.") }}
+        <span class="faint small">{{ _("Willst du mit Hatchtower auch Server anlegen? Dann stell Servers und Allocations gleich auf „Read & Write“ – dann reicht dieser Key später auch als Admin-Key und du sparst dir einen.") }}</span></li>
       <li>{{ _("Speichern und den Key kopieren. Er beginnt mit") }} <span class="mono">papp_</span> {{ _("und wird nur einmal angezeigt.") }}</li>
     </ol>
   </div>
@@ -150,6 +152,15 @@
   <button class="btn btn-primary" type="submit">{{ _("Prüfen und speichern") }}</button>
   <p class="faint small">{{ _("Vor dem Speichern prüft Hatchtower, welche Rechte der Key hat. Die Prüfung ändert nichts an deinem Panel. Fehlen Rechte, wird der Key nicht gespeichert.") }}</p>
 </form>
+{% if settings.app_key and not masked %}
+<form method="post" action="/admin/connection/admin-key" class="form" data-busy="{{ _("Prüfe …") }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <input type="hidden" name="use_app_key" value="1">
+  <p class="faint small">{{ _("Oder: Hast du dem schon gespeicherten Key im Panel Schreibrechte gegeben (Servers und Allocations auf „Read & Write“)? Dann kann er auch als Admin-Key dienen.") }}</p>
+  <button class="btn btn-ghost btn-sm" type="submit">{{ _("Gespeicherten Key auch als Admin-Key verwenden") }}</button>
+</form>
+{% endif %}
 {% if check and check.results %}
 <h3 class="check-area">{{ _("Letzte Prüfung des Admin-Keys") }}{% if check_at %} <span class="faint small">· {{ check_at }}</span>{% endif %}</h3>
 <table class="feature-table">
@@ -186,14 +197,16 @@
   <fieldset class="mode-choice">
     <legend>{{ _("Modus") }}</legend>
     <label class="mode-option">
-      <input type="radio" name="mode" value="read-only" {% if c.mode != 'read-write' %}checked{% endif %}>
+      {% set rw = c.mode == 'read-write' or (full and settings.admin_key) %}
+      <input type="radio" name="mode" value="read-only" {% if not rw %}checked{% endif %}>
       <span><strong>{{ _("Nur lesen") }}</strong><span class="faint small">{{ _("Übersicht, Konsole mitlesen, Dateien ansehen und herunterladen. Hatchtower verändert nichts in {panel}. Gut zum Ausprobieren.") }}</span></span>
     </label>
     <label class="mode-option">
-      <input type="radio" name="mode" value="read-write" {% if c.mode == 'read-write' %}checked{% endif %}>
+      <input type="radio" name="mode" value="read-write" {% if rw %}checked{% endif %}>
       <span><strong>{{ _("Lesen und steuern") }}</strong><span class="faint small">{{ _("Zusätzlich Start, Stop, Restart, Konsolenbefehle, Dateien ändern und Automationen, jeweils nur mit dem passenden Recht.") }}</span></span>
     </label>
   </fieldset>
+  {% if settings.admin_key and c.mode != 'read-write' %}<p class="faint small">{{ _("Zum Anlegen von Servern braucht Hatchtower „Lesen und steuern“.") }}</p>{% endif %}
   {% if full %}
   <div class="form-grid">
     <label>{{ _("Öffentliche Adresse für Spieler (optional)") }}

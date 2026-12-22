@@ -66,7 +66,9 @@
 {% if simple_view %}
 <section class="card simple-join">
   <h2 class="card-h">{{ _("Beitreten") }}</h2>
-  <div class="facts">{{ c.join_facts(server) }}</div>
+  <div class="facts">{{ c.join_facts(server) }}
+    <div class="kv" data-players {% if not server.players_text %}hidden{% endif %}><span>{{ _("Spieler online") }}</span><span data-f="players_text">{{ server.players_text }}</span></div>
+  </div>
 </section>
 {% else %}
 {# Reiter: ohne JavaScript bleiben alle Bereiche untereinander sichtbar #}

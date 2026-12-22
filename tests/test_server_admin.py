@@ -184,3 +184,28 @@ def test_admin_key_wird_nur_mit_allen_rechten_gespeichert(world, monkeypatch):
 
     post(world, owner, "/admin/connection/admin-key/remove", {})
     assert main.settings.admin_key == "" and db.get_setting("conn_admin_key") == ""
+
+
+def test_application_key_als_admin_key(world, monkeypatch):
+    """One key less: the stored application key serves as admin key too, if the check finds all rights."""
+    owner = world.ids["olga"]
+    monkeypatch.setattr(main.settings, "admin_key", "")
+    monkeypatch.setattr(main, "make_client", lambda settings: FakePtero(settings))
+    assert "Gespeicherten Key auch als Admin-Key verwenden" in world.client(owner).get("/admin/connection").text
+
+    async def denied(*a, **k):
+        raise PteroError("verweigert", 403)
+    original = FakePtero._admin
+    monkeypatch.setattr(FakePtero, "_admin", lambda self, method, path, body=None, params=None:
+                        denied() if method != "GET" else original(self, method, path, body, params))
+    r = post(world, owner, "/admin/connection/admin-key", {"use_app_key": "1"})
+    assert "Application-Key hat nicht genug Rechte" in message(r) and main.settings.admin_key == ""
+
+    monkeypatch.setattr(FakePtero, "_admin", original)
+    r = post(world, owner, "/admin/connection/admin-key", {"use_app_key": "1"})
+    assert "gespeichert" in message(r) and main.settings.admin_key == main.settings.app_key
+
+
+def test_assistent_fragt_nach_server_anlegen(world):
+    page = world.client(world.ids["olga"]).get("/setup?step=admin").text
+    assert "Möchtest du mit Hatchtower auch neue Gameserver anlegen?" in page

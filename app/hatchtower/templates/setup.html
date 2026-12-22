@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_glossary.html" as gl with context %}
 {% import "_connection.html" as cf with context %}
 {% import "_mark.html" as hm %}
 {% import "_lang.html" as lng with context %}
@@ -63,7 +64,7 @@
       {% set number = keys.index(step) + (1 if repair else 2) %}
       {% set report = conn.report %}
       {% if step == 'panel' %}
-      <h2 class="card-h">{{ number }}. {{ _("Panel verbinden") }}</h2>
+      <h2 class="card-h">{{ number }}. {{ _("Panel verbinden") }} {{ gl.term("panel") }} {{ gl.term("apikey") }}</h2>
       <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Hatchtower zeigt die Gameserver aus deinem Panel. Dafür braucht es die Adresse des Panels und einen Schlüssel (API-Key), mit dem es die Liste der Server und Nodes lesen darf.") }}</p>
       {% if report %}{{ ck.checks(report, levels, areas, only=('panel', 'app')) }}{% endif %}
       {{ cf.panel_form(conn, '/setup?step=panel') }}
@@ -76,7 +77,7 @@
       {% endif %}
       {{ cf.client_form(conn, '/setup?step=client') }}
       {% elif step == 'nodes' %}
-      <h2 class="card-h">{{ number }}. {{ _("Wings-Server prüfen") }}</h2>
+      <h2 class="card-h">{{ number }}. {{ _("Wings-Server prüfen") }} {{ gl.term("wings") }}</h2>
       <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Wings ist der Dienst auf jedem Node, der die Gameserver ausführt. Konsole, Downloads und Uploads gehen direkt zu Wings. Ist ein Wings nicht erreichbar, funktionieren Übersicht, Starten und Stoppen trotzdem – das ist dann eine Warnung, kein Fehler.") }}</p>
       {% if report %}{{ ck.checks(report, levels, areas, only=('wings',)) }}{% endif %}
       {{ cf.nodes_form(conn, '/setup?step=nodes') }}
@@ -126,10 +127,16 @@
         <span class="faint small">{{ _("Verwirft alle Eingaben. Die bisherige Verbindung bleibt unverändert.") if repair else _("Verwirft alle Eingaben dieses Assistenten.") }}</span>
       </form>
       {% elif step == 'admin' %}
-      <h2 class="card-h">{{ number }}. {{ _("Server-Administration (optional)") }}</h2>
+      <h2 class="card-h">{{ number }}. {{ _("Server-Administration (optional)") }} {{ gl.term("adminkey") }}</h2>
       <p><span class="check-level level-optional">{{ _("Optional") }}</span></p>
       <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Mit einem zusätzlichen Admin-Key kann Hatchtower Server im Panel anlegen und ihre Einstellungen ändern: Name, RAM, CPU, Speicher, Ports, Startbefehl und Startvariablen. Ohne diesen Key funktioniert alles andere genauso, die Server-Administration bleibt dann gesperrt.") }}</p>
-      {{ cf.admin_key_form(conn, '/setup?step=admin', admin_key_masked, admin_check, admin_check_at) }}
+      <div class="setup-question">
+        <p><strong>{{ _("Möchtest du mit Hatchtower auch neue Gameserver anlegen?") }}</strong></p>
+        <p class="faint small">{{ _("Wenn du nur Server steuern willst, die es im Panel schon gibt, brauchst du das nicht.") }}</p>
+        <a class="btn btn-primary btn-sm" href="#admin-key-form">{{ _("Ja – Admin-Key hinterlegen") }}</a>
+        <a class="btn btn-ghost btn-sm" href="/setup?step=options">{{ _("Nein – überspringen") }}</a>
+      </div>
+      <div id="admin-key-form">{{ cf.admin_key_form(conn, '/setup?step=admin', admin_key_masked, admin_check, admin_check_at) }}</div>
       <p class="setup-skip"><a class="btn btn-ghost" href="/setup?step=options">{{ _("Überspringen – nur lesen und steuern wie bisher") }}</a></p>
       <p class="faint small">{{ _("Du kannst den Admin-Key jederzeit später unter System → Panel hinterlegen oder wieder entfernen.") }}</p>
       {% elif step == 'options' %}

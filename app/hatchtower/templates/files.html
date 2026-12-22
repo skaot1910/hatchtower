@@ -74,6 +74,14 @@
 </form>
 {% endif %}
 
+{% if config_files %}
+<div class="hint config-hint">
+  <strong>{{ _("Hier stellst du den Server ein:") }}</strong>
+  {% for f in config_files %}{% if f.editable and can_edit %}<a href="/servers/{{ server.identifier }}/files/edit?file={{ f.path|urlencode }}">{{ f.name }}</a>{% else %}<span class="mono">{{ f.name }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+  {{ _("Änderungen gelten nach dem nächsten Neustart. Manche Spiele überschreiben ihre Dateien beim Beenden – dann den Server erst stoppen, dann bearbeiten.") }}
+</div>
+{% endif %}
+
 <div class="card table-card">
   <table class="table files-table stack-table">
     <thead><tr>{% if can_select %}<th class="sel"><input type="checkbox" id="select-all" aria-label="{{ _("Alle auswählen") }}"></th>{% endif %}<th>{{ _("Name") }}</th><th class="num">{{ _("Größe") }}</th><th>{{ _("Geändert") }}</th><th></th></tr></thead>
@@ -88,6 +96,7 @@
           {% if f.editable and can_edit %}<a href="/servers/{{ server.identifier }}/files/edit?file={{ f.path|urlencode }}" class="file-link">{{ icon_file() }} <span>{{ f.name }}</span></a>
           {% elif f.is_file %}<span class="file-link">{{ icon_file() }} <span>{{ f.name }}</span></span>
           {% else %}<a href="?dir={{ f.path|urlencode }}" class="file-link folder-link">{{ icon_folder() }} <span>{{ f.name }}</span></a>{% endif %}
+          {% if f.config %}<span class="tag tag-config">{{ _("Einstellungen") }}</span><span class="faint small file-hint">{{ _(f.config) }}</span>{% endif %}
         </td>
         <td class="num faint col-size" data-label="{{ _("Größe") }}">{{ f.size_text if f.is_file else _('Ordner') }}</td>
         <td class="faint" data-label="{{ _("Geändert") }}">{{ f.modified_text }}</td>
