@@ -1883,3 +1883,4 @@ details.glossary[open] > summary { background: var(--accent-bg); color: var(--ac
 .key-check-table th { overflow-wrap: normal; }
 .key-check-table td:last-child { white-space: normal; overflow-wrap: break-word; }
 .key-check-table td:nth-child(2) { white-space: nowrap; }
+.egg-help { margin: 0 0 1em; }
