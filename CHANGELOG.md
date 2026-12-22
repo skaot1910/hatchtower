@@ -3,6 +3,14 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.43.2-pre.6 – 2026-12-22
+
+- **Add a game from your own egg file:** under "Add a game" → "Own egg file", owners upload a JSON or YAML egg from
+  their computer. Before anything goes to the panel, Hatchtower checks that it is an egg and shows name, author,
+  images, variables and the install script (YAML eggs in full), with a warning that the file doesn't come from the
+  checked collection and a confirmation. Works with Pelican (JSON and YAML) and Calagopus (JSON); for Pterodactyl
+  the page shows the way to the panel's own import
+
 ## 0.43.2-pre.5 – 2026-12-22
 
 - **Add a game:** a searchable list of more than 250 ready-made eggs from the free pelican-eggs collections
