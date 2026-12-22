@@ -3,6 +3,19 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.43.2-pre.5 – 2026-12-22
+
+- **Add a game:** a searchable list of more than 250 ready-made eggs from the free pelican-eggs collections
+  (Steam games, other games, Minecraft; MIT licence), read live from GitHub – new games of the collections show up
+  on their own (within 12 hours, or with "Reload list"). The preview shows name, author, description and source
+  - Pelican and Calagopus: "Add" imports the egg into the panel and goes straight on to creating a server
+    (Pelican: admin key with Eggs "Read & Write"; Calagopus: `eggs.create`, `nests.read`)
+  - Pterodactyl has no API for this: Hatchtower offers the egg file and the steps for the panel's import
+- Key howtos: where the IP limit goes (Pelican application and admin keys), and that Pterodactyl application keys
+  can't be limited to an IP; the address of this server is shown from the first step on
+- Small fixes: the admin key check table no longer breaks words on phones; the "?" after the egg help stays on its
+  line; "already exists" answers of the panel are explained as such
+
 ## 0.43.2-pre.4 – 2026-12-22
 
 - Setup wizard: asks whether you also want to create servers. The application key can now serve as admin key too
