@@ -1880,3 +1880,6 @@ details.glossary[open] > summary { background: var(--accent-bg); color: var(--ac
 @media (max-width: 600px) { .glossary-list { grid-template-columns: minmax(0, 1fr); } .glossary-list dd { margin-bottom: 6px; } }
 .tag-config { color: var(--accent-text); background: var(--accent-bg); }
 .file-hint { display: block; margin-left: 26px; }
+.key-check-table th { overflow-wrap: normal; }
+.key-check-table td:last-child { white-space: normal; overflow-wrap: break-word; }
+.key-check-table td:nth-child(2) { white-space: nowrap; }

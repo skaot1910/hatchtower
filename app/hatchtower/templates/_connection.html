@@ -167,7 +167,7 @@
 {% endif %}
 {% if check and check.results %}
 <h3 class="check-area">{{ _("Letzte Prüfung des Admin-Keys") }}{% if check_at %} <span class="faint small">· {{ check_at }}</span>{% endif %}</h3>
-<table class="feature-table">
+<table class="feature-table key-check-table">
   <thead><tr><th>{{ _("Funktion") }}</th><th>{{ _("Ergebnis") }}</th><th>{{ _("Nötiges Recht im Panel") }}</th></tr></thead>
   <tbody>
   {% for r in check.results %}
