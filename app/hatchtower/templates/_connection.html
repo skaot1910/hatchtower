@@ -20,6 +20,7 @@
         <span class="faint small">{{ _("Willst du mit Hatchtower auch Server anlegen? Dann stell Servers und Allocations gleich auf „Read & Write“ – dann reicht dieser Key später auch als Admin-Key und du sparst dir einen.") }}</span></li>
       <li>{{ _("Speichern und den Key kopieren. Er beginnt mit") }} <span class="mono">ptla_</span> {{ _("und wird nur einmal angezeigt.") }}</li>
     </ol>
+    <p class="faint small">{{ _("Pterodactyl kann Application-Keys nicht auf eine IP begrenzen. Darum nur Leserechte – beim Client-Key im nächsten Schritt trägst du die IP ein.") }}</p>
   </div>
   <div class="howto" data-panel-howto="pelican" {% if c.panel_type != 'pelican' %}hidden{% endif %}>
     <strong>{{ _("So bekommst du den Application-API-Key") }}</strong>
@@ -27,6 +28,7 @@
       <li>{{ _("Im Pelican-Panel in den") }} <strong>{{ _("Admin-Bereich") }}</strong> {{ _("wechseln und links") }} <strong>{{ _("API Keys") }}</strong> {{ _("öffnen.") }}</li>
       <li>{{ _("Einen neuen Key anlegen, als Beschreibung z. B. „Hatchtower“, und") }} <strong>{{ _("alle Rechte auf „Read“") }}</strong> {{ _("stellen. Hatchtower braucht hier nichts anderes.") }}
         <span class="faint small">{{ _("Willst du mit Hatchtower auch Server anlegen? Dann stell Servers und Allocations gleich auf „Read & Write“ – dann reicht dieser Key später auch als Admin-Key und du sparst dir einen.") }}</span></li>
+      <li>{{ _("Bei") }} <strong>{{ _("Allowed IPs") }}</strong> {% if c.manager_ip %}<span class="mono">{{ c.manager_ip }}</span> {{ _("eintragen, das ist die Adresse dieses Servers") }}{% else %}{{ _("die IP dieses Servers eintragen") }}{% endif %}{{ _(". Dann funktioniert der Key nur von hier aus.") }}</li>
       <li>{{ _("Speichern und den Key kopieren. Er beginnt mit") }} <span class="mono">papp_</span> {{ _("und wird nur einmal angezeigt.") }}</li>
     </ol>
   </div>
@@ -128,10 +130,12 @@
     <li>{{ _("Als Beschreibung z. B. „Hatchtower (Admin)“ eintragen. Rechte:") }} <strong>Servers</strong> {{ _("und") }} <strong>Allocations</strong> {{ _("auf „Read & Write“,") }} <strong>Nodes</strong>, <strong>Users</strong>, <strong>Nests</strong> {{ _("und") }} <strong>Eggs</strong> {{ _("auf „Read“, alles andere auf „None“.") }}</li>
     <li>{{ _("Speichern und den Key kopieren. Er beginnt mit") }} <span class="mono">ptla_</span> {{ _("und wird nur einmal angezeigt.") }}</li>
   </ol>
+  <p class="faint small">{{ _("Pterodactyl kann Application-Keys nicht auf eine IP begrenzen. Bewahre diesen Key deshalb besonders gut auf und lösche ihn im Panel, wenn du ihn nicht mehr brauchst.") }}</p>
   {% elif c.panel_type == 'pelican' %}
   <ol>
     <li>{{ _("Im Pelican-Panel in den") }} <strong>{{ _("Admin-Bereich") }}</strong> {{ _("wechseln und links") }} <strong>{{ _("API Keys") }}</strong> {{ _("öffnen.") }}</li>
     <li>{{ _("Einen neuen Key anlegen, als Beschreibung z. B. „Hatchtower (Admin)“. Rechte:") }} <strong>Servers</strong> {{ _("und") }} <strong>Allocations</strong> {{ _("auf „Read & Write“,") }} <strong>Nodes</strong>, <strong>Users</strong> {{ _("und") }} <strong>Eggs</strong> {{ _("auf „Read“, alles andere auf „None“.") }}</li>
+    <li>{{ _("Bei") }} <strong>{{ _("Allowed IPs") }}</strong> {% if c.manager_ip %}<span class="mono">{{ c.manager_ip }}</span> {{ _("eintragen, das ist die Adresse dieses Servers") }}{% else %}{{ _("die IP dieses Servers eintragen") }}{% endif %}{{ _(". Dann funktioniert der Key nur von hier aus.") }}</li>
     <li>{{ _("Speichern und den Key kopieren. Er beginnt mit") }} <span class="mono">papp_</span> {{ _("und wird nur einmal angezeigt.") }}</li>
   </ol>
   {% else %}

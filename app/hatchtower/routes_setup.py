@@ -58,7 +58,8 @@ def connection_context(step: str | None, draft: dict | None = None) -> dict:
         "panel_type": panel.key, "panel": panel, "panels": list(PANELS.values()),
         "panel_url": url,
         "app_key_masked": setup.mask_key(app_key), "client_key_masked": setup.mask_key(client_key),
-        "manager_ip": setup.manager_ip_towards(url) if url else None,
+        # without a panel address yet: the address towards the internet, right for most home networks
+        "manager_ip": setup.manager_ip_towards(url) if url else next(iter(setup.own_addresses()), None),
         "mode": settings.manager_mode, "public_host": db.get_setting("public_host"),
         "trusted_proxies": format_proxies(settings.trusted_proxies), "timezone": settings.timezone,
         "timezones": setup.timezone_choices(),

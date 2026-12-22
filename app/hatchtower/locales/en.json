@@ -2926,7 +2926,10 @@
   "„{feld}“ ist schon vergeben.": "“{feld}” is already taken.",
   "Auf der Node ist kein passender Port frei.": "No suitable port is free on the node.",
   "Keine Node hat genug freien RAM oder Speicher.": "No node has enough free RAM or disk.",
-  "Der Port gehört schon einem anderen Server.": "The port already belongs to another server."
+  "Der Port gehört schon einem anderen Server.": "The port already belongs to another server.",
+  "Pterodactyl kann Application-Keys nicht auf eine IP begrenzen. Darum nur Leserechte – beim Client-Key im nächsten Schritt trägst du die IP ein.": "Pterodactyl can't limit application keys to an IP. That's why read rights only – you enter the IP for the client key in the next step.",
+  ". Dann funktioniert der Key nur von hier aus.": ". Then the key only works from here.",
+  "Pterodactyl kann Application-Keys nicht auf eine IP begrenzen. Bewahre diesen Key deshalb besonders gut auf und lösche ihn im Panel, wenn du ihn nicht mehr brauchst.": "Pterodactyl can't limit application keys to an IP. So keep this key especially safe and delete it in the panel when you no longer need it."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",
