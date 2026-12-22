@@ -36,7 +36,7 @@ Balken (die Konsole zeigt das Installationsprotokoll).
 7. **Erste Schritte und leere Zustände**: Checkliste für Owner auf der Übersicht, leere Übersicht mit „Ersten Server
    anlegen“, Sperrhinweise mit Links (Admin-Key, Modus), Backups-Standard 2.
 
-## Später (Liste zur Freigabe)
+## Später (freigegeben, umgesetzt in 0.43.2-pre.4)
 - Assistent: Frage „Auch Server anlegen?“ steuert Admin-Key und Modus; prüfen, ob der Admin-Key den lesenden
   Application-Key ersetzen kann.
 - Glossar-Tooltips (Egg, Node, Port, Image, Wings).

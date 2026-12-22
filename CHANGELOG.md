@@ -3,6 +3,21 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.43.2-pre.4 – 2026-12-22
+
+- Setup wizard: asks whether you also want to create servers. The application key can now serve as admin key too
+  if it was given write rights in the panel (one key less), and "Read and control" is preselected once an admin key
+  is stored
+- Glossary: a "?" next to egg, node, port, Docker image, Wings, API key and more explains the word in one or two
+  sentences; all terms on the new page "Terms" (footer)
+- Server page: the simple view shows the player count under "Join"; in the full view the technical details of the
+  player detection are folded away
+- File manager: well-known settings files (server.properties, serverconfig.txt, server.cfg, Enshrouded, Palworld,
+  Valheim lists and more) are marked with what they are for, with a note on top of the folder
+- Errors from the panel and Wings start with a plain sentence (key no longer accepted, IP not allowed, missing
+  rights, server busy or installing, too many requests, panel error) and translate the usual validation messages;
+  the technical part stays in brackets
+
 ## 0.43.2-pre.3 – 2026-12-22
 
 Database migration 43 runs on its own.
