@@ -28,6 +28,24 @@
 </section>
 {% endif %}
 
+<section class="card" id="eigene">
+  <h2 class="card-h">{{ _("Eigene Egg-Datei") }}</h2>
+  {% if can_import and not reason %}
+  <form method="post" action="/admin/eggs/upload" enctype="multipart/form-data" class="form" data-busy="{{ _("Prüfe …") }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _("Egg-Datei vom Computer (JSON oder YAML, höchstens 512 KB)") }}
+      <input type="file" name="file" accept=".json,.yaml,.yml,application/json" required></label>
+    <button class="btn btn-ghost btn-sm" type="submit">{{ _("Hochladen und ansehen") }}</button>
+    <p class="faint small">{{ _("Vor dem Übernehmen zeigt Hatchtower, was das Egg tut – auch sein Installationsskript. Ins Panel geht erst etwas, wenn du bestätigst.") }}</p>
+  </form>
+  {% elif not can_import %}
+  <p class="small">{{ _("Eine Egg-Datei von deinem Computer importierst du bei {panel} direkt im Panel: Admin-Bereich → Nests → Import Egg.") }}{% if panel_url %} <a href="{{ panel_url }}/admin/nests" target="_blank" rel="noopener noreferrer">{{ panel_url }}/admin/nests</a>{% endif %}</p>
+  <p class="faint small">{{ _("Danach erscheint das Spiel beim Anlegen.") }} <a href="/admin/servers/new?reload=1">{{ _("Zum Anlegen") }}</a></p>
+  {% else %}
+  <p class="faint small">{{ _("Zum Hochladen braucht Hatchtower einen Admin-Key und den Modus „Lesen und steuern“.") }} <a href="/admin/connection#admin-key">{{ _("Zur Verbindung") }}</a></p>
+  {% endif %}
+</section>
+
 <section class="card">
   <p class="faint small">{{ _("Quelle:") }} {% for repo, label in repos %}<a href="https://github.com/{{ repo }}" target="_blank" rel="noopener noreferrer">{{ repo }}</a>{% if not loop.last %} · {% endif %}{% endfor %}.
     {{ _("Die Eggs stehen unter der MIT-Lizenz und werden von der Community gepflegt. Hatchtower lädt sie direkt von GitHub, erst wenn du ein Spiel ansiehst oder übernimmst. Neue Spiele der Sammlungen erscheinen hier automatisch, spätestens nach 12 Stunden.") }}</p>

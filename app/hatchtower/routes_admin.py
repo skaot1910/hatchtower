@@ -10,14 +10,17 @@ Imported at the end of main.py and uses its helpers.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import dataclasses
 import ipaddress
 import json
+import posixpath
 import re
 from urllib.parse import quote
 
 import httpx
-from fastapi import Form, Request
+from fastapi import File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import audit, db, eggcatalog, eggsetup, i18n, installwatch, main, setup
@@ -808,7 +811,8 @@ async def admin_eggs(request: Request):
     require_owner(request)
     entries = await eggcatalog.catalog.load()
     return render(request, "admin_eggs.html", entries=entries, error=eggcatalog.catalog.error if not entries else "",
-                  repos=eggcatalog.REPOS, reason=unavailable(), can_import=client().can_import_eggs)
+                  repos=eggcatalog.REPOS, reason=unavailable(), can_import=client().can_import_eggs,
+                  panel_url=settings.pterodactyl_url.rstrip("/"))
 
 
 @app.post("/admin/eggs/refresh")
@@ -901,6 +905,72 @@ async def admin_egg_import(request: Request, repo: str = Form(""), path: str = F
                  detail={"quelle": f"{entry.repo}/{file}", "egg": egg["name"]})
     return back(f"/admin/servers/new?egg={quote(egg['id'])}" if egg["id"] else "/admin/servers/new",
                 i18n.t("„{name}“ ist jetzt im Panel. Leg gleich einen Server dafür an.", name=egg["name"] or entry.title))
+
+
+UPLOAD_ERRORS = {"too large": "Die Datei ist zu groß für ein Egg (höchstens 512 KB).",
+                 "not utf-8": "Das ist keine Textdatei. Ein Egg ist eine JSON- oder YAML-Datei.",
+                 "not an egg": "Das ist kein Egg: Es fehlen die typischen Angaben (meta.version, Name, Startbefehl)."}
+
+
+def check_upload(data: bytes, filename: str) -> dict:
+    try:
+        info = eggcatalog.parse_upload(data, filename)
+    except ValueError as exc:
+        raise ValueError(i18n.t(UPLOAD_ERRORS.get(str(exc), "Das ist kein Egg."))) from None
+    if info["format"] == "yaml" and settings.panel_type != "pelican":
+        raise ValueError(i18n.t("{panel} nimmt nur Eggs im JSON-Format. Exportiere das Egg als JSON oder nimm die Datei egg-pterodactyl-….json."))
+    return info
+
+
+@app.post("/admin/eggs/upload", response_class=HTMLResponse)
+async def admin_egg_upload(request: Request, file: UploadFile = File(...)):
+    """An egg file from the owner's computer: check it and show what it does before anything goes to the panel."""
+    require_owner(request)
+    await check_csrf(request)
+    data = await file.read(eggcatalog.MAX_UPLOAD_BYTES + 1)
+    filename = posixpath.basename(file.filename or "egg.json")[:120]
+    try:
+        info = check_upload(data, filename)
+    except ValueError as exc:
+        return back("/admin/eggs#eigene", str(exc))
+    c = client()
+    existing, nests = [], []
+    try:
+        existing = [e for e in await c.admin_eggs() if e["name"].strip().lower() == info["name"].strip().lower()]
+        nests = await c.admin_nests()
+    except PteroError:
+        pass
+    return render(request, "admin_egg_upload.html", info=info, filename=filename, existing=existing, nests=nests,
+                  payload=base64.b64encode(data).decode())
+
+
+@app.post("/admin/eggs/upload/import")
+async def admin_egg_upload_import(request: Request, payload: str = Form(""), filename: str = Form(""),
+                                  nest: str = Form("")):
+    owner = require_owner(request)
+    await check_csrf(request)
+    guard_write()
+    filename = posixpath.basename(filename)[:120] or "egg.json"
+    try:
+        data = base64.b64decode(payload, validate=True)
+    except binascii.Error:
+        return back("/admin/eggs#eigene", "Die Datei ist unterwegs verloren gegangen. Bitte noch einmal hochladen.")
+    try:
+        info = check_upload(data, filename)          # checked again: the file came back with the form
+    except ValueError as exc:
+        return back("/admin/eggs#eigene", str(exc))
+    try:
+        egg = await client().import_egg(data, nest)
+    except AdminKeyMissing:
+        return back("/admin/eggs#eigene", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+    except PteroError as exc:
+        audit.record("egg.import", result="error", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                     detail={"datei": filename, "eigene_datei": True, "fehler": str(exc)[:300]})
+        return back("/admin/eggs#eigene", i18n.t("Das Panel hat das Spiel nicht übernommen: {grund}", grund=str(exc)))
+    audit.record("egg.import", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                 detail={"datei": filename, "eigene_datei": True, "egg": egg["name"] or info["name"]})
+    return back(f"/admin/servers/new?egg={quote(egg['id'])}" if egg["id"] else "/admin/servers/new",
+                i18n.t("„{name}“ ist jetzt im Panel. Leg gleich einen Server dafür an.", name=egg["name"] or info["name"]))
 
 
 @app.get("/admin/ports", response_class=HTMLResponse)

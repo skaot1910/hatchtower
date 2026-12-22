@@ -234,6 +234,8 @@ Grundregeln:
 | GET | `/admin/eggs/view` | – | Spiel hinzufügen: Vorschau eines Eggs |
 | GET | `/admin/eggs/download` | – | Egg-Datei herunterladen (für den Import im Panel) |
 | POST | `/admin/eggs/import` | Formular | Egg ins Panel übernehmen (Pelican, Calagopus) |
+| POST | `/admin/eggs/upload` | Formular | Eigene Egg-Datei hochladen: prüfen und Vorschau mit Installationsskript |
+| POST | `/admin/eggs/upload/import` | Formular | Eigene Egg-Datei ins Panel übernehmen (Pelican, Calagopus) |
 | GET | `/admin/ports` | – | Server → Ports der Nodes |
 | POST | `/admin/ports` | Formular | Ports auf einem Node anlegen |
 | POST | `/admin/ports/delete` | Formular | Freie Ports eines Nodes löschen |

@@ -149,3 +149,39 @@ def summary(data: bytes) -> dict:
             "description": str(egg.get("description") or ""), "images": list(images) if isinstance(images, dict) else images,
             "variables": [str(v.get("name") or v.get("env_variable") or "") for v in egg.get("variables") or []],
             "format": str((egg.get("meta") or {}).get("version") or "")}
+
+
+# -- Own egg files (uploaded by an owner) ------------------------------------------------------------------------
+
+MAX_UPLOAD_BYTES = 512 * 1024      # eggs are 5–50 KB; the file goes back with the confirm form (base64)
+
+
+def parse_upload(data: bytes, filename: str) -> dict:
+    """Check an uploaded egg file and describe it for the preview. JSON (Pterodactyl, Pelican) is read completely,
+    YAML (Pelican) only for name and author – the preview then shows the whole file. Raises ValueError."""
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ValueError("too large")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("not utf-8") from None
+    if filename.lower().endswith((".yaml", ".yml")) or not text.lstrip().startswith("{"):
+        if not re.search(r"^meta:\s*$", text, re.M) or not re.search(r"^\s+version:\s*['\"]?(PLCN|PTDL)_", text, re.M):
+            raise ValueError("not an egg")
+        name = re.search(r"^name:\s*['\"]?(.+?)['\"]?\s*$", text, re.M)
+        author = re.search(r"^author:\s*['\"]?(.+?)['\"]?\s*$", text, re.M)
+        if not name:
+            raise ValueError("not an egg")
+        return {"format": "yaml", "name": name.group(1), "author": author.group(1) if author else "", "description": "",
+                "images": [], "variables": [], "script": "", "container": "", "text": text}
+    try:
+        egg = json.loads(text)
+    except ValueError:
+        raise ValueError("not an egg") from None
+    version = str(((egg.get("meta") or {}) if isinstance(egg, dict) else {}).get("version") or "")
+    if not version.startswith(("PTDL_", "PLCN_")):
+        raise ValueError("not an egg")
+    info = summary(data)
+    install = ((egg.get("scripts") or {}).get("installation") or {})
+    return {**info, "format": "json", "script": str(install.get("script") or ""),
+            "container": str(install.get("container") or ""), "text": ""}

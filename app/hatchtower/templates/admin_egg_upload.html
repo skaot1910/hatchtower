@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ info.name }} · {{ _("Eigene Egg-Datei") }} · {{ brand.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ info.name }}</h1>
+    <p class="muted">{{ _("Eigene Datei: {datei}", datei=filename) }}{% if info.author %} · {{ _("von {autor}", autor=info.author) }}{% endif %}</p>
+  </div>
+  <a class="btn btn-ghost btn-sm" href="/admin/eggs#eigene">{{ _("Abbrechen") }}</a>
+</div>
+
+<div class="check-box level-warning" role="note">
+  <p><strong>{{ _("Diese Datei stammt nicht aus der geprüften Sammlung.") }}</strong> {{ _("Ein Egg bringt ein Installationsskript mit, das beim Installieren eines Servers auf deiner Node läuft – mit Internetzugang. Übernimm nur Eggs aus einer Quelle, der du vertraust, und lies das Skript unten durch.") }}</p>
+</div>
+{% if existing %}
+<div class="check-box level-warning"><p>{{ _("Ein Egg mit diesem Namen gibt es in {panel} schon. Pelican legt dann ein zweites an, Calagopus lehnt es ab.") }}</p></div>
+{% endif %}
+
+<section class="card">
+  {% if info.description %}<p>{{ info.description }}</p>{% endif %}
+  {% if info.format == 'json' %}
+  <div class="facts">
+    {% if info.images %}<div class="kv"><span>{{ _("Docker-Image") }}</span><span>{{ info.images|join(", ") }}</span></div>{% endif %}
+    <div class="kv"><span>{{ _("Startvariablen") }}</span><span>{{ info.variables|join(", ") or "–" }}</span></div>
+    {% if info.container %}<div class="kv"><span>{{ _("Installation läuft in") }}</span><span class="mono">{{ info.container }}</span></div>{% endif %}
+  </div>
+  <h2 class="card-h">{{ _("Installationsskript") }}</h2>
+  {% if info.script %}<pre class="console egg-script">{{ info.script }}</pre>{% else %}<p class="faint">{{ _("Dieses Egg hat kein Installationsskript.") }}</p>{% endif %}
+  {% else %}
+  <h2 class="card-h">{{ _("Inhalt der Datei") }}</h2>
+  <p class="faint small">{{ _("YAML-Eggs zeigt Hatchtower vollständig an; das Installationsskript steht unter „scripts“ → „installation“.") }}</p>
+  <pre class="console egg-script">{{ info.text }}</pre>
+  {% endif %}
+</section>
+
+<section class="card">
+  <form method="post" action="/admin/eggs/upload/import" class="form" data-busy="{{ _("Übernehme …") }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="payload" value="{{ payload }}">
+    <input type="hidden" name="filename" value="{{ filename }}">
+    {% if nests|length > 1 %}
+    <label>{{ _("Gruppe (Nest) im Panel") }}
+      <select name="nest">{% for n in nests %}<option value="{{ n.id }}">{{ n.name }}</option>{% endfor %}</select>
+    </label>
+    {% endif %}
+    <label class="check"><input type="checkbox" name="trust" value="1" required> {{ _("Ich habe das Skript angesehen und vertraue der Quelle.") }}</label>
+    <button class="btn btn-primary" type="submit">{{ _("„{name}“ übernehmen", name=info.name) }}</button>
+  </form>
+</section>
+{% endblock %}
