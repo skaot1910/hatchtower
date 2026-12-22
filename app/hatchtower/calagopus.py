@@ -13,6 +13,7 @@ administration) needs the optional second key with admin write rights (key "admi
 """
 from __future__ import annotations
 
+import json
 import posixpath
 from typing import Any
 from urllib.parse import urlsplit
@@ -262,6 +263,23 @@ class CalagopusClient(PteroClient):
                       for a in await self._admin_list(f"/api/admin/nodes/{node_id}/allocations", "allocations")]
             return sorted(allocs, key=lambda a: (a["ip"], a["port"]))
         return await self._cached(f"allocs:{node_id}", load, 60)
+
+    can_import_eggs = True
+
+    async def admin_nests(self) -> list[dict[str, str]]:
+        return [{"id": n.get("uuid") or "", "name": n.get("name") or ""}
+                for n in await self._admin_list("/api/admin/nests", "nests")]
+
+    async def import_egg(self, data: bytes, nest: str = "") -> dict[str, str]:
+        """Import a Pterodactyl egg (JSON) into a nest; Calagopus refuses a name it already has (HTTP 409)."""
+        nests = await self.admin_nests()
+        if not nests:
+            raise fail("In {panel} gibt es noch kein Nest. Lege im Panel zuerst eines an, z. B. „Spiele“.")
+        nest = nest if any(n["id"] == nest for n in nests) else nests[0]["id"]
+        result = await self._admin("POST", f"/api/admin/nests/{nest}/eggs/import", json.loads(data))
+        self.forget_admin_cache("eggs")
+        e = (result or {}).get("egg") or {}
+        return {"id": str(e.get("uuid") or ""), "name": str(e.get("name") or "")}
 
     async def node_capacity(self, node_id: str) -> dict[str, int | None]:
         """Like PteroClient.node_capacity; Calagopus has no overallocation, the used part is summed up from the servers."""

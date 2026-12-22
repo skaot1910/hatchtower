@@ -16,10 +16,11 @@ import json
 import re
 from urllib.parse import quote
 
+import httpx
 from fastapi import Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from . import audit, db, eggsetup, i18n, installwatch, main, setup
+from . import audit, db, eggcatalog, eggsetup, i18n, installwatch, main, setup
 from .main import (app, back, check_csrf, current_user, deny, get_server_or_deny, ip_of, render, require,
                    require_owner, settings, vault)
 from .ptero import AdminKeyMissing, PteroError, ReadOnlyViolation
@@ -459,10 +460,12 @@ async def admin_servers(request: Request):
 
 
 @app.get("/admin/servers/new", response_class=HTMLResponse)
-async def admin_server_new(request: Request, node: str = "", egg: str = "", expert: str = ""):
+async def admin_server_new(request: Request, node: str = "", egg: str = "", expert: str = "", reload: str = ""):
     """Create a server. Guided: pick a game, name, size and the few settings that matter; node, ports, image and
     everything else are chosen automatically and can be changed under "Erweitert". expert=1: the full form."""
     require_owner(request)
+    if reload == "1":                     # back from importing an egg in the panel: read the list again
+        client().forget_admin_cache("eggs")
     if expert == "1":
         return await expert_page(request, node, egg)
     reason = unavailable()
@@ -795,6 +798,109 @@ async def create_expert(request: Request, owner, form):
     return back("/admin/servers/new?expert=1", i18n.t("Server „{name}“ angelegt (Kennung {ident}). {panel} installiert ihn jetzt; "
                                                       "er erscheint in wenigen Sekunden in der Übersicht.", name=name,
                                                       ident=ident or "?"))
+
+
+# -- Owner: add games (eggs from the pelican-eggs collections) ------------------------------------
+
+@app.get("/admin/eggs", response_class=HTMLResponse)
+async def admin_eggs(request: Request):
+    """Search the ready-made eggs on GitHub and add a game to the panel."""
+    require_owner(request)
+    entries = await eggcatalog.catalog.load()
+    return render(request, "admin_eggs.html", entries=entries, error=eggcatalog.catalog.error if not entries else "",
+                  repos=eggcatalog.REPOS, reason=unavailable(), can_import=client().can_import_eggs)
+
+
+@app.post("/admin/eggs/refresh")
+async def admin_eggs_refresh(request: Request):
+    """Read the collections again now (otherwise every 12 hours); at most every 5 minutes."""
+    require_owner(request)
+    await check_csrf(request)
+    if not await eggcatalog.catalog.refresh():
+        return back("/admin/eggs", "Die Liste wurde gerade erst neu geladen. Bitte in ein paar Minuten noch einmal.")
+    client().forget_admin_cache("eggs")
+    return back("/admin/eggs", "Liste neu geladen.")
+
+
+def catalog_entry(repo: str, path: str):
+    entry = eggcatalog.catalog.find(repo, path)
+    if entry is None:
+        raise ValueError(i18n.t("Dieses Egg steht nicht (mehr) im Katalog. Bitte neu suchen."))
+    return entry
+
+
+@app.get("/admin/eggs/view", response_class=HTMLResponse)
+async def admin_egg_view(request: Request, repo: str = "", path: str = ""):
+    """Before adding: name, author, description, source; import (Pelican, Calagopus) or download (Pterodactyl)."""
+    require_owner(request)
+    await eggcatalog.catalog.load()
+    try:
+        entry = catalog_entry(repo, path)
+        info = eggcatalog.summary(await eggcatalog.download(entry.repo, entry.path))
+    except ValueError as exc:
+        return back("/admin/eggs", str(exc))
+    except httpx.HTTPError:
+        return back("/admin/eggs", "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
+    c = client()
+    existing, nests = [], []
+    if settings.admin_key:
+        try:
+            existing = [e for e in await c.admin_eggs() if e["name"].strip().lower() == info["name"].strip().lower()]
+            nests = await c.admin_nests()
+        except PteroError:
+            pass
+    return render(request, "admin_egg_view.html", entry=entry, info=info, existing=existing, nests=nests,
+                  reason=unavailable(), can_import=c.can_import_eggs, panel_url=settings.pterodactyl_url.rstrip("/"))
+
+
+@app.get("/admin/eggs/download")
+async def admin_egg_download(request: Request, repo: str = "", path: str = ""):
+    """The egg file for the panel's own import (Pterodactyl), as a download."""
+    owner = require_owner(request)
+    await eggcatalog.catalog.load()
+    try:
+        entry = catalog_entry(repo, path)
+        data = await eggcatalog.download(entry.repo, entry.path)
+        eggcatalog.summary(data)
+    except ValueError as exc:
+        return back("/admin/eggs", str(exc))
+    except httpx.HTTPError:
+        return back("/admin/eggs", "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
+    audit.record("egg.download", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                 detail={"quelle": f"{entry.repo}/{entry.path}"})
+    name = entry.path.rpartition("/")[2]
+    return Response(data, media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/admin/eggs/import")
+async def admin_egg_import(request: Request, repo: str = Form(""), path: str = Form(""), nest: str = Form("")):
+    owner = require_owner(request)
+    await check_csrf(request)
+    guard_write()
+    await eggcatalog.catalog.load()
+    target = f"/admin/eggs/view?repo={quote(repo)}&path={quote(path)}"
+    c = client()
+    try:
+        entry = catalog_entry(repo, path)
+        # Pelican reads its own format best; Calagopus only takes the Pterodactyl JSON
+        file = entry.pelican_path if entry.pelican_path and settings.panel_type == "pelican" else entry.path
+        data = await eggcatalog.download(entry.repo, file)
+        egg = await c.import_egg(data, nest)
+    except ValueError as exc:
+        return back(target, str(exc))
+    except httpx.HTTPError:
+        return back(target, "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
+    except AdminKeyMissing:
+        return back(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+    except PteroError as exc:
+        audit.record("egg.import", result="error", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                     detail={"quelle": f"{entry.repo}/{file}", "fehler": str(exc)[:300]})
+        return back(target, i18n.t("Das Panel hat das Spiel nicht übernommen: {grund}", grund=str(exc)))
+    audit.record("egg.import", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                 detail={"quelle": f"{entry.repo}/{file}", "egg": egg["name"]})
+    return back(f"/admin/servers/new?egg={quote(egg['id'])}" if egg["id"] else "/admin/servers/new",
+                i18n.t("„{name}“ ist jetzt im Panel. Leg gleich einen Server dafür an.", name=egg["name"] or entry.title))
 
 
 @app.get("/admin/ports", response_class=HTMLResponse)

@@ -91,8 +91,10 @@
     {% endfor %}
   </div>
   <p class="faint" id="game-none" hidden>{{ _("Kein Spiel gefunden.") }}</p>
+  <p class="add-game"><strong>{{ _("Dein Spiel fehlt?") }}</strong> <a class="btn btn-primary btn-sm" href="/admin/eggs">{{ _("Spiel hinzufügen") }}</a>
+    <span class="faint small">{{ _("Über 250 Spiele aus den freien Egg-Sammlungen, mit einem Klick ins Panel.") }}</span></p>
   <details class="server-guide">
-    <summary>{{ _("Dein Spiel fehlt?") }}</summary>
+    <summary>{{ _("Lieber von Hand?") }}</summary>
     <div class="muted small egg-help">{{ _("Jedes Spiel braucht im Panel ein „Egg“: eine Vorlage, die sagt, wie der Server installiert und gestartet wird. Fertige Eggs für fast alle Spiele gibt es kostenlos. Lade die JSON-Datei des Spiels herunter und importiere sie in {panel} (Admin-Bereich → Nests bzw. Eggs → Importieren). Danach erscheint das Spiel hier.") }} {{ gl.term("egg") }}</div>
     <p class="small"><a href="https://github.com/pelican-eggs/games-steamcmd" target="_blank" rel="noopener noreferrer">pelican-eggs/games-steamcmd</a> ·
       <a href="https://github.com/pelican-eggs/games-standalone" target="_blank" rel="noopener noreferrer">pelican-eggs/games-standalone</a> ·

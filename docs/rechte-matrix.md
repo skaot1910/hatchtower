@@ -229,6 +229,11 @@ Grundregeln:
 | GET | `/admin/servers/new` | – | Server → Server anlegen (geführt: Spiel, Name, Größe; Expertenmodus) |
 | GET | `/admin/servers/new/done` | – | Nach dem Anlegen: warten, bis der Server da ist |
 | POST | `/admin/servers/new` | Formular | Server im Panel anlegen |
+| GET | `/admin/eggs` | – | Server anlegen → Spiel hinzufügen (Egg-Katalog pelican-eggs) |
+| POST | `/admin/eggs/refresh` | Formular | Egg-Katalog neu von GitHub laden |
+| GET | `/admin/eggs/view` | – | Spiel hinzufügen: Vorschau eines Eggs |
+| GET | `/admin/eggs/download` | – | Egg-Datei herunterladen (für den Import im Panel) |
+| POST | `/admin/eggs/import` | Formular | Egg ins Panel übernehmen (Pelican, Calagopus) |
 | GET | `/admin/ports` | – | Server → Ports der Nodes |
 | POST | `/admin/ports` | Formular | Ports auf einem Node anlegen |
 | POST | `/admin/ports/delete` | Formular | Freie Ports eines Nodes löschen |

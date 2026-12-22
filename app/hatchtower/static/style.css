@@ -1884,3 +1884,7 @@ details.glossary[open] > summary { background: var(--accent-bg); color: var(--ac
 .key-check-table td:last-child { white-space: normal; overflow-wrap: break-word; }
 .key-check-table td:nth-child(2) { white-space: nowrap; }
 .egg-help { margin: 0 0 1em; }
+.egg-list { list-style: none; margin: 0; padding: 0; columns: 2 260px; column-gap: 24px; }
+.egg-list li { break-inside: avoid; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.egg-list li[hidden] { display: none; }
+.add-game { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }

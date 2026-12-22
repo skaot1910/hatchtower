@@ -12,6 +12,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,7 +34,7 @@ os.environ["HATCHTOWER_DATA_DIR"] = str(_TMP / "unused")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from hatchtower import accounts, backups, db, main, permissions, routes_servers, security, setup  # noqa: E402
+from hatchtower import accounts, backups, db, eggcatalog, main, permissions, routes_servers, security, setup  # noqa: E402
 from hatchtower.ptero import READ_METHODS, AdminKeyMissing, PteroClient, PteroError, ReadOnlyViolation  # noqa: E402
 
 PASSWORD = "Sehr-Langes-Passwort-123"
@@ -68,6 +69,13 @@ ADMIN_API = {
         "id": 5, "name": "Demo", "startup": "./start.sh", "docker_images": {"Standard": "img:1"},
         "relationships": {"variables": {"data": [{"attributes": _VAR}]}}}},
 }
+
+
+EGG_ENTRY = eggcatalog.Entry("pelican-eggs/games-steamcmd", "enshrouded/egg-pterodactyl-enshrouded.json",
+                             "enshrouded/egg-enshrouded.yaml", "Enshrouded", "Steam-Spiele")
+EGG_FILE = (b'{"meta": {"version": "PTDL_v2"}, "name": "Enshrouded", "author": "eggs@example.test", '
+            b'"description": "Survival.", "docker_images": {"Proton": "img:proton"}, "startup": "./start.sh", '
+            b'"variables": [{"name": "Server Name", "env_variable": "SRV_NAME"}]}')
 
 
 class FakePtero(PteroClient):
@@ -298,6 +306,13 @@ def world(monkeypatch, tmp_path) -> World:
     main.app.state.updates = FakeUpdates()
     main.app.state.statusfeed = SimpleNamespace(last_ok={}, last_error={}, request_update=noop, remove=noop)
     main.app.state.backups = backups.BackupManager(main.app.state, main.vault, s)   # ohne Hintergrundaufgaben
+    # egg catalogue: one game, never read from GitHub in tests
+    monkeypatch.setattr(eggcatalog.catalog, "entries", [EGG_ENTRY])
+    monkeypatch.setattr(eggcatalog.catalog, "loaded_at", time.monotonic())
+
+    async def egg_file(repo, path):
+        return EGG_FILE
+    monkeypatch.setattr(eggcatalog, "download", egg_file)
     monkeypatch.setattr(routes_servers, "console_stream", fake_console)
     monkeypatch.setattr(main, "load_connection", noop)
     monkeypatch.setattr(main, "make_client", lambda settings: ptero)

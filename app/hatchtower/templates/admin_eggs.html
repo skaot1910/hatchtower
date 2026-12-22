@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_glossary.html" as gl with context %}
+{% block title %}{{ _("Spiel hinzufügen") }} · {{ brand.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ _("Spiel hinzufügen") }} {{ gl.term("egg") }}</h1>
+    <p class="muted">{{ _("Fertige Eggs für über 250 Spiele aus den freien Sammlungen von pelican-eggs. Spiel suchen, ansehen und ins Panel übernehmen – danach kannst du gleich einen Server dafür anlegen.") }}</p>
+  </div>
+  <a class="btn btn-ghost btn-sm" href="/admin/servers/new">{{ _("Zurück zum Anlegen") }}</a>
+</div>
+
+{% if not can_import %}
+<div class="hint">{{ _("{panel} kann Eggs nicht über die API übernehmen. Hatchtower gibt dir die passende Datei und sagt dir Schritt für Schritt, wo du sie im Panel importierst.") }}</div>
+{% endif %}
+{% if error %}<div class="alert" role="alert">{{ _("Die Sammlungen auf GitHub sind gerade nicht erreichbar. Bitte später noch einmal versuchen.") }} <span class="faint small">({{ error }})</span></div>{% endif %}
+
+{% if entries %}
+<section class="card">
+  <label class="game-search"><span class="sr-only">{{ _("Spiel suchen") }}</span>
+    <input type="search" id="game-search" placeholder="{{ _("Spiel suchen, z. B. Enshrouded") }}" autocomplete="off"></label>
+  <ul class="egg-list" id="game-grid">
+    {% for e in entries %}
+    <li data-game="{{ e.search }}"><a href="/admin/eggs/view?repo={{ e.repo|urlencode }}&path={{ e.path|urlencode }}"><strong>{{ e.title }}</strong></a> <span class="faint small">{{ _(e.category.split(' · ')[0]) }}{% if ' · ' in e.category %} · {{ e.category.split(' · ')[1] }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="faint" id="game-none" hidden>{{ _("Kein Spiel gefunden.") }}</p>
+</section>
+{% endif %}
+
+<section class="card">
+  <p class="faint small">{{ _("Quelle:") }} {% for repo, label in repos %}<a href="https://github.com/{{ repo }}" target="_blank" rel="noopener noreferrer">{{ repo }}</a>{% if not loop.last %} · {% endif %}{% endfor %}.
+    {{ _("Die Eggs stehen unter der MIT-Lizenz und werden von der Community gepflegt. Hatchtower lädt sie direkt von GitHub, erst wenn du ein Spiel ansiehst oder übernimmst. Neue Spiele der Sammlungen erscheinen hier automatisch, spätestens nach 12 Stunden.") }}</p>
+  <form method="post" action="/admin/eggs/refresh" class="inline-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-ghost btn-sm" type="submit">{{ _("Liste neu laden") }}</button>
+  </form>
+</section>
+{% endblock %}

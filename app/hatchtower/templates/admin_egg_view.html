@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_glossary.html" as gl with context %}
+{% block title %}{{ info.name }} · {{ _("Spiel hinzufügen") }} · {{ brand.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ info.name }}</h1>
+    <p class="muted">{{ _(entry.category.split(' · ')[0]) }}{% if ' · ' in entry.category %} · {{ entry.category.split(' · ')[1] }}{% endif %}{% if info.author %} · {{ _("von {autor}", autor=info.author) }}{% endif %}</p>
+  </div>
+  <a class="btn btn-ghost btn-sm" href="/admin/eggs">{{ _("Zur Liste") }}</a>
+</div>
+
+{% if reason == 'key' %}
+<div class="check-box level-error"><p>{{ _("Zum Übernehmen braucht Hatchtower einen Admin-Key mit Schreibrechten für {panel}.") }}</p><a class="btn btn-primary btn-sm" href="/admin/connection#admin-key">{{ _("Admin-Key hinterlegen") }}</a></div>
+{% elif reason == 'read_only' %}
+<div class="check-box level-error"><p>{{ _("Hatchtower ist im Modus „Nur lesen“. Zum Übernehmen stell den Modus auf „Lesen und steuern“.") }}</p><a class="btn btn-primary btn-sm" href="/admin/connection">{{ _("Modus ändern") }}</a></div>
+{% endif %}
+{% if existing %}
+<div class="check-box level-warning"><p>{{ _("Ein Egg mit diesem Namen gibt es in {panel} schon. Du kannst gleich einen Server dafür anlegen.") }}</p>
+  <a class="btn btn-primary btn-sm" href="/admin/servers/new?egg={{ existing[0].id|urlencode }}">{{ _("Server anlegen") }}</a></div>
+{% endif %}
+
+<section class="card">
+  {% if info.description %}<p>{{ info.description }}</p>{% endif %}
+  <div class="facts">
+    {% if info.images %}<div class="kv"><span>{{ _("Docker-Image") }}</span><span>{{ info.images|join(", ") }}</span></div>{% endif %}
+    <div class="kv"><span>{{ _("Startvariablen") }}</span><span>{{ info.variables|length }}</span></div>
+    <div class="kv"><span>{{ _("Quelle") }}</span><span><a href="{{ entry.source_url }}" target="_blank" rel="noopener noreferrer">{{ entry.repo }}</a> · MIT</span></div>
+  </div>
+  <p class="faint small">{{ _("Ein Egg bringt ein Installationsskript mit, das beim Installieren eines Servers auf deiner Node läuft. Hatchtower bietet deshalb nur Eggs aus der bekannten Sammlung pelican-eggs an; den Inhalt kannst du über den Link zur Quelle ansehen.") }}</p>
+</section>
+
+{% if not existing and not reason %}
+<section class="card">
+  {% if can_import %}
+  <h2 class="card-h">{{ _("Ins Panel übernehmen") }}</h2>
+  <form method="post" action="/admin/eggs/import" class="form" data-busy="{{ _("Übernehme …") }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="repo" value="{{ entry.repo }}">
+    <input type="hidden" name="path" value="{{ entry.path }}">
+    {% if nests|length > 1 %}
+    <label>{{ _("Gruppe (Nest) im Panel") }}
+      <select name="nest">{% for n in nests %}<option value="{{ n.id }}">{{ n.name }}</option>{% endfor %}</select>
+    </label>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">{{ _("„{name}“ übernehmen", name=info.name) }}</button>
+    <p class="faint small">{{ _("Danach geht es direkt weiter zum Anlegen eines Servers.") }}</p>
+  </form>
+  {% else %}
+  <h2 class="card-h">{{ _("So kommt das Spiel ins Panel") }}</h2>
+  <ol class="next-steps">
+    <li><a class="btn btn-primary btn-sm" href="/admin/eggs/download?repo={{ entry.repo|urlencode }}&path={{ entry.path|urlencode }}">{{ _("Egg-Datei herunterladen") }}</a></li>
+    <li>{{ _("Im Panel den Admin-Bereich öffnen, dann") }} <strong>{{ _("Nests") }}</strong>{% if panel_url %}: <a href="{{ panel_url }}/admin/nests" target="_blank" rel="noopener noreferrer">{{ panel_url }}/admin/nests</a>{% endif %}.</li>
+    <li>{{ _("Oben rechts") }} <strong>{{ _("Import Egg") }}</strong> {{ _("anklicken, die heruntergeladene Datei wählen und ein Nest aussuchen, z. B. eines für Spiele. Gibt es noch keins, vorher mit „Create New“ anlegen.") }}</li>
+    <li><a href="/admin/servers/new?reload=1">{{ _("Zurück zu Hatchtower: Server anlegen") }}</a> – {{ _("das Spiel steht jetzt in der Liste.") }}</li>
+  </ol>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

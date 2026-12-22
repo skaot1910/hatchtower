@@ -25,6 +25,8 @@ ACTION_LABELS = {
     "system.rollback_start": "Zurück zur vorherigen Version angestoßen",
     "server.install": "Installation abgeschlossen (EULA, Start)",
     "server.eula": "EULA akzeptiert",
+    "egg.import": "Spiel (Egg) ins Panel übernommen",
+    "egg.download": "Egg-Datei heruntergeladen",
     "system.update_channel": "Vorab-Versionen umgeschaltet",
     "system.update": "Update installiert",
     "system.support": "Support-Bericht erstellt",

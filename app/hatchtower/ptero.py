@@ -462,6 +462,24 @@ class PteroClient:
             return sorted(allocs, key=lambda a: (a["ip"], a["port"]))
         return await self._cached(f"allocs:{node_id}", load, 60)
 
+    @property
+    def can_import_eggs(self) -> bool:
+        """Pelican imports eggs through the application API; Pterodactyl only in its admin area."""
+        return self.settings.panel_type == "pelican"
+
+    async def import_egg(self, data: bytes, nest: str = "") -> dict[str, str]:
+        """Import an egg file (Pelican: YAML or JSON). Returns {"id", "name"} of the new egg."""
+        if not self.can_import_eggs:
+            raise fail("{panel} kann Eggs nicht über die API importieren. Lade die Datei herunter und importiere sie im Admin-Bereich des Panels.")
+        result = await self._request("POST", "/api/application/eggs/import", key="admin", content=data)
+        self.forget_admin_cache("eggs")
+        a = (result or {}).get("attributes") or {}
+        return {"id": str(a.get("id") or ""), "name": str(a.get("name") or "")}
+
+    async def admin_nests(self) -> list[dict[str, str]]:
+        """Nests to import into (only Calagopus asks for one)."""
+        return []
+
     async def node_capacity(self, node_id: str) -> dict[str, int | None]:
         """RAM and disk of a node in MiB: what may be handed out (None = unlimited) and what servers already got."""
         async def load():
@@ -724,6 +742,8 @@ def _explain(status: int, detail: str, source: str, translate) -> str:
     if status == 404:
         return translate("Das gibt es in {quelle} nicht (mehr) – vielleicht wurde es gerade gelöscht oder umbenannt.", quelle=source)
     if status == 409:
+        if "already exists" in detail.lower():
+            return translate("Das gibt es in {quelle} schon (gleicher Name).", quelle=source)
         if "install" in detail.lower():
             return translate("Der Server wird gerade installiert. Bitte warten, bis die Installation fertig ist.")
         return translate("Der Server ist gerade beschäftigt, z. B. mit einer Installation, einem Backup oder einer Übertragung. Bitte gleich noch einmal versuchen.")
