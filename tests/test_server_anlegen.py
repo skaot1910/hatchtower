@@ -54,6 +54,18 @@ def test_anlegen_geführt(world):
     assert installwatch.pending("srv-new") is None         # no EULA: the panel starts it itself
 
 
+def test_vergebenes_limit_der_node_sperrt_nicht(world, monkeypatch):
+    async def full(node_id):
+        return {"memory": 32768, "disk": 409600, "memory_used": 49152, "disk_used": 512000}
+    monkeypatch.setattr(world.ptero, "node_capacity", full)
+    page = world.client(world.ids["olga"]).get("/admin/servers/new?egg=5").text
+    assert "48 GB von 32 GB RAM, 500 GB von 400 GB Speicher" in page and "nicht der echte Verbrauch" in page
+    assert "über dem Limit der Node" in page and "0 MB" not in page
+    r = post(world, world.ids["olga"], "/admin/servers/new", GUIDED)
+    assert r.headers["location"] == "/admin/servers/new/done?ident=srv-new"
+    assert world.ptero.writes[0][1] == "/api/application/servers"
+
+
 def test_warten_dann_serverseite(world):
     owner = world.client(world.ids["olga"])
     r = owner.get("/admin/servers/new/done?ident=srv-neu", follow_redirects=False)

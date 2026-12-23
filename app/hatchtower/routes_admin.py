@@ -555,6 +555,16 @@ def free_mib(capacity: dict | None, kind: str) -> int | None:
     return max(capacity[kind] - (capacity.get(f"{kind}_used") or 0), 0)
 
 
+def allotted_text(capacity: dict | None) -> str:
+    """What the panel already handed out to servers; a resource without a limit on the node is left out."""
+    parts = []
+    for kind, text in (("memory", "{used} von {total} RAM"), ("disk", "{used} von {total} Speicher")):
+        if capacity and capacity.get(kind) is not None:
+            parts.append(i18n.t(text, used=eggsetup.fmt_gb(capacity.get(f"{kind}_used") or 0),
+                                total=eggsetup.fmt_gb(capacity[kind])))
+    return ", ".join(parts)
+
+
 async def guided_page(request: Request, egg_id: str, node: str, values, errors: dict, status: int = 200,
                       panel_error: str = "") -> HTMLResponse:
     try:
@@ -613,12 +623,12 @@ async def guided_context(egg_id: str, node: str, values) -> dict | None:
         checks.append({"level": "error" if plan["primary"] is None else "warning", "text": text,
                        "ports": ports, "ip": ip, "alias": alias, "node": node})
     chosen = own if size == "eigene" else next(z for z in size_list if z["key"] == size)
+    room_text = allotted_text(capacity)
+    # Only a hint: the panels check the limit of a node when they pick the node themselves, not for a given port
     if not chosen["fits"]:
         checks.append({"level": "warning", "text": i18n.t(
-            "Auf der Node sind noch {ram} RAM und {disk} Speicher frei; „{size}“ braucht {need_ram} und {need_disk}. Wähle eine kleinere Größe oder gib im Panel Platz frei.",
-            ram=eggsetup.fmt_gb(room_memory) if room_memory is not None else "∞",
-            disk=eggsetup.fmt_gb(room_disk) if room_disk is not None else "∞", size=chosen["label"],
-            need_ram=chosen["memory_text"], need_disk=chosen["disk_text"])})
+            "„{size}“ ist mehr, als das Panel für diese Node noch eingeplant hat (vergeben: {vergeben}). Das sind die Obergrenzen aller Server zusammen, nicht der echte Verbrauch – anlegen kannst du den Server trotzdem. Hat der Rechner mehr Platz, erhöhe das Limit der Node im Panel.",
+            size=chosen["label"], vergeben=room_text)})
     title = game.title if game else egg["name"]
     custom = values.get("custom_limits") == "1"
     limits = {"memory": chosen["memory"], "swap": 0, "disk": chosen["disk"], "io": 500, "cpu": chosen["cpu"], "threads": ""}
@@ -630,14 +640,10 @@ async def guided_context(egg_id: str, node: str, values) -> dict | None:
     field_values = {k: v for k, v in values.items()} if values else {}
     for env, port in plan["env"].items():
         field_values.setdefault(f"var__{env}", str(port))
-    room_text = ""
-    if room_memory is not None:
-        room_text = i18n.t("{ram} RAM, {disk} Speicher", ram=eggsetup.fmt_gb(room_memory),
-                           disk=eggsetup.fmt_gb(room_disk) if room_disk is not None else "∞")
     return {
         "chosen": chosen, "own": own, "own_error": own_error,
         "title": title, "initials": eggsetup.initials(title), "room_text": room_text, "limits": limits,
-        "features": features, "size_fits": chosen["fits"], "field_values": field_values,
+        "features": features, "field_values": field_values,
         "primary": str(values.get("allocation") or (plan["primary"] or {}).get("id", "")),
         "extra": values.getlist("additional") if sent_ports else [a["id"] for a in plan["additional"]],
         "start": values.get("start") == "1" if values else True, "advanced_error": False,
@@ -708,8 +714,6 @@ async def create_guided(request: Request, owner, form):
             limits, features, oom = parse_limits(form, c)
         except ValueError as exc:
             errors["limits"] = str(exc)
-    elif not size["fits"] and form.get("ignore_capacity") != "1":
-        errors["size"] = i18n.t("Diese Größe passt nicht mehr auf die Node. Wähle eine kleinere Größe – oder unter „Erweitert“ trotzdem anlegen.")
     free = {a["id"]: a for a in g["free"]}
     allocation = str(form.get("allocation") or (g["plan"]["primary"] or {}).get("id", ""))
     if allocation not in free:

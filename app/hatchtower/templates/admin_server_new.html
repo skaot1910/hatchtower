@@ -142,7 +142,7 @@
         <strong>{{ z.label }}</strong>
         <span class="small">{{ _("{ram} RAM · {disk} Speicher · {n} CPU-Kern(e)", ram=z.memory_text, disk=z.disk_text, n=z.cores) }}</span>
         {% if z.players %}<span class="faint small">{{ _("reicht für ca. {n} Spieler", n=z.players) }}</span>{% endif %}
-        {% if not z.fits %}<span class="small level-text-warning">{{ _("passt nicht mehr auf die Node") }}</span>{% endif %}
+        {% if not z.fits %}<span class="small level-text-warning">{{ _("über dem Limit der Node") }}</span>{% endif %}
       </label>
       {% endfor %}
       {% set cz = g.own %}
@@ -154,11 +154,11 @@
           <span><input type="number" name="custom_disk" value="{{ '%g'|format(cz.disk_gb) }}" min="1" max="10000" step="1" inputmode="decimal" aria-label="{{ _("Speicher in GB") }}" data-custom-size> {{ _("GB Speicher") }}</span>
           <span><input type="number" name="custom_cpu" value="{{ '%g'|format(cz.cores) }}" min="0.25" max="128" step="0.25" inputmode="decimal" aria-label="{{ _("CPU-Kerne") }}" data-custom-size> {{ _("CPU-Kern(e)") }}</span>
         </span>
-        {% if not cz.fits and g.size == 'eigene' %}<span class="small level-text-warning">{{ _("passt nicht mehr auf die Node") }}</span>{% endif %}
+        {% if not cz.fits and g.size == 'eigene' %}<span class="small level-text-warning">{{ _("über dem Limit der Node") }}</span>{% endif %}
       </label>
     </fieldset>
     <p class="faint small">{% if g.game and g.game.sizes %}{{ _("Richtwerte; mit Mods, großen Welten oder vielen Spielern eher eine Stufe größer. Ändern geht später jederzeit.") }}{% else %}{{ _("Richtwerte. Was dein Spiel wirklich braucht, steht meist in der Beschreibung des Eggs oder beim Hersteller. Ändern geht später jederzeit.") }}{% endif %}
-      {% if g.room_text %}{{ _("Frei auf der Node: {frei}.", frei=g.room_text) }}{% endif %}</p>
+      {% if g.room_text %}{{ _("Im Panel auf der Node vergeben: {vergeben}.", vergeben=g.room_text) }}{% endif %}</p>
     {{ err(errs, 'size') }}
   </section>
 
@@ -226,7 +226,6 @@
       <label class="check"><input type="checkbox" name="custom_limits" value="1" {% if g.sent.get('custom_limits') == '1' %}checked{% endif %}> {{ _("Eigene Werte statt der gewählten Größe verwenden") }}</label>
       {{ ad.limit_fields(c, g.limits, g.features, false) }}
       {{ err(errs, 'limits') }}
-      {% if not g.size_fits %}<label class="check"><input type="checkbox" name="ignore_capacity" value="1"> {{ _("Trotzdem anlegen, auch wenn die Größe nicht mehr auf die Node passt") }}</label>{% endif %}
 
       {% if g.advanced %}
       <h3 class="check-area">{{ _("Weitere Startvariablen") }} {{ gl.term("startvar") }}</h3>
