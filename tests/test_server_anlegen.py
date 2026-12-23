@@ -139,3 +139,20 @@ def test_ohne_eggs_fuehrt_die_seite_zu_spiel_hinzufuegen(world, monkeypatch):
     monkeypatch.setattr(world.ptero, "admin_eggs", no_eggs)
     page = world.client(world.ids["olga"]).get("/admin/servers/new").text
     assert "Noch kein Spiel im Panel" in page and 'href="/admin/eggs"' in page
+
+
+def test_erste_ports_auf_der_ip_der_node(world, monkeypatch):
+    """Without any port on the node yet, the button creates them on the node's own IP, not on 0.0.0.0."""
+    from hatchtower import routes_admin
+    assert routes_admin.bind_address("192.168.178.166") == ("192.168.178.166", "")
+    assert routes_admin.bind_address("node.example.com") == ("0.0.0.0", "node.example.com")
+
+    async def nodes():
+        return [{"id": "1", "name": "Node 1", "fqdn": "10.0.0.9"}]
+
+    async def no_ports(node):
+        return []
+    monkeypatch.setattr(world.ptero, "admin_nodes", nodes)
+    monkeypatch.setattr(world.ptero, "node_allocations", no_ports)
+    page = world.client(world.ids["olga"]).get("/admin/servers/new?egg=5").text
+    assert 'name="ip" value="10.0.0.9"' in page

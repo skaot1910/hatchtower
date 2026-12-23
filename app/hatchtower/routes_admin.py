@@ -539,6 +539,16 @@ async def choose_node(c, nodes: list[dict], wanted: str, memory: int) -> tuple[s
     return best[1], best[2], best[3]
 
 
+def bind_address(fqdn: str) -> tuple[str, str]:
+    """IP and alias for the first ports of a node: its own IP when the panel knows the node by IP (players then see
+    that address); for a host name 0.0.0.0 (all interfaces – a name may point to a router or another network)
+    with the name as alias, so players see the name instead of 0.0.0.0."""
+    try:
+        return str(ipaddress.ip_address(fqdn)), ""
+    except ValueError:
+        return "0.0.0.0", fqdn if fqdn and re.fullmatch(r"[A-Za-z0-9.\-]+", fqdn) else ""
+
+
 def free_mib(capacity: dict | None, kind: str) -> int | None:
     if not capacity or capacity.get(kind) is None:
         return None
@@ -588,6 +598,9 @@ async def guided_context(egg_id: str, node: str, values) -> dict | None:
     version = str(values.get(f"var__{version_field.env}", version_field.value)) if version_field else ""
     owner_default = next((u["id"] for u in users if u.get("admin")), users[0]["id"] if users else "")
     ip = plan["ip"] or next((a["ip"] for a in await c.node_allocations(node)), "") if node else plan["ip"]
+    alias = ""
+    if not ip and node:
+        ip, alias = bind_address(next((n.get("fqdn", "") for n in nodes if n["id"] == node), ""))
     checks = []
     if not nodes:
         checks.append({"level": "error", "text": i18n.t("Im Panel ist noch keine Node eingerichtet. Eine Node ist der Rechner, auf dem die Gameserver laufen; sie wird in {panel} angelegt.")})
@@ -596,7 +609,7 @@ async def guided_context(egg_id: str, node: str, values) -> dict | None:
         text = (i18n.t("Auf der Node ist kein Port frei.") if plan["primary"] is None else
                 i18n.t("Für alle Funktionen fehlen Ports: {ports}.", ports=", ".join(map(str, ports))))
         checks.append({"level": "error" if plan["primary"] is None else "warning", "text": text,
-                       "ports": ports, "ip": ip, "node": node})
+                       "ports": ports, "ip": ip, "alias": alias, "node": node})
     chosen = next(z for z in size_list if z["key"] == size)
     if not chosen["fits"]:
         checks.append({"level": "warning", "text": i18n.t(

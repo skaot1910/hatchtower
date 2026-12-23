@@ -422,7 +422,7 @@ class PteroClient:
 
     async def admin_nodes(self) -> list[dict[str, str]]:
         async def load():
-            return [{"id": str(n.get("id")), "name": n.get("name") or n.get("fqdn") or ""}
+            return [{"id": str(n.get("id")), "name": n.get("name") or n.get("fqdn") or "", "fqdn": n.get("fqdn") or ""}
                     for n in await self._admin_pages("/api/application/nodes")]
         return await self._cached("nodes", load)
 

@@ -3010,7 +3010,8 @@
   "Modus „Nur lesen“": "“Read only” mode",
   "Hatchtower ist im Modus „Nur lesen“ und ändert nichts in {panel}. Ein Owner kann das unter System → Panel → Modus auf „Lesen und steuern“ umstellen.": "Hatchtower is in “Read only” mode and changes nothing in {panel}. An owner can switch it to “Read and control” under System → Panel → Mode.",
   "Noch kein Spiel im Panel": "No game in the panel yet",
-  "In {panel} ist noch kein Spiel (Egg) eingerichtet. Füge zuerst eines hinzu – über 250 Spiele stehen fertig bereit, z. B. Minecraft, Valheim, Enshrouded oder Palworld.": "No game (egg) is set up in {panel} yet. Add one first – more than 250 games are ready, e.g. Minecraft, Valheim, Enshrouded or Palworld."
+  "In {panel} ist noch kein Spiel (Egg) eingerichtet. Füge zuerst eines hinzu – über 250 Spiele stehen fertig bereit, z. B. Minecraft, Valheim, Enshrouded oder Palworld.": "No game (egg) is set up in {panel} yet. Add one first – more than 250 games are ready, e.g. Minecraft, Valheim, Enshrouded or Palworld.",
+  "Legt die Ports im Panel für alle Adressen der Node an (0.0.0.0); Spieler sehen {name}. Im Router musst du sie danach noch freigeben.": "Creates the ports in the panel for all addresses of the node (0.0.0.0); players see {name}. You still need to forward them in your router afterwards."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",

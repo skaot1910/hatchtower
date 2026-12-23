@@ -224,7 +224,8 @@ class CalagopusClient(PteroClient):
 
     async def admin_nodes(self) -> list[dict[str, str]]:
         async def load():
-            return [{"id": n.get("uuid") or "", "name": n.get("name") or ""}
+            return [{"id": n.get("uuid") or "", "name": n.get("name") or "",
+                     "fqdn": urlsplit(n.get("url") or "").hostname or ""}
                     for n in await self._admin_list("/api/admin/nodes", "nodes")]
         return await self._cached("nodes", load)
 

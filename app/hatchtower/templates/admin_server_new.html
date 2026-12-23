@@ -57,11 +57,12 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="node" value="{{ ch.node }}">
     <input type="hidden" name="ip" value="{{ ch.ip or '0.0.0.0' }}">
+    {% if ch.alias %}<input type="hidden" name="alias" value="{{ ch.alias }}">{% endif %}
     <input type="hidden" name="ports" value="{{ ch.ports|join(',') }}">
     <input type="hidden" name="next" value="/admin/servers/new?egg={{ guided.egg.id if guided else '' }}&node={{ ch.node }}">
     <button class="btn btn-primary btn-sm" type="submit">{{ _("Ports {ports} anlegen", ports=ch.ports|join(', ')) }}</button>
   </form>
-  <p class="faint small">{{ _("Legt die Ports im Panel auf der IP {ip} an. Im Router musst du sie danach noch freigeben.", ip=ch.ip or '0.0.0.0') }} <a href="/admin/ports?node={{ ch.node }}">{{ _("Ports selbst verwalten") }}</a></p>
+  <p class="faint small">{% if ch.alias %}{{ _("Legt die Ports im Panel für alle Adressen der Node an (0.0.0.0); Spieler sehen {name}. Im Router musst du sie danach noch freigeben.", name=ch.alias) }}{% else %}{{ _("Legt die Ports im Panel auf der IP {ip} an. Im Router musst du sie danach noch freigeben.", ip=ch.ip or '0.0.0.0') }}{% endif %} <a href="/admin/ports?node={{ ch.node }}">{{ _("Ports selbst verwalten") }}</a></p>
   {% endif %}
 </div>
 {% endfor %}
