@@ -3001,7 +3001,9 @@
   "Danach erscheint das Spiel beim Anlegen.": "Afterwards the game shows up when creating a server.",
   "Zum Anlegen": "To creating",
   "Zum Hochladen braucht Hatchtower einen Admin-Key und den Modus „Lesen und steuern“.": "To upload, Hatchtower needs an admin key and the mode “Read and control”.",
-  "Zur Verbindung": "To the connection"
+  "Zur Verbindung": "To the connection",
+  "Empfohlen:": "Recommended:",
+  "Ein Application-Key reicht hier nicht, auch nicht mit „Read & Write“: Status, Konsole, Dateien und Start/Stopp gibt es nur über die Client-API, und die nimmt nur Client-Keys. Statt eines eigenen Benutzers geht auch ein Client-Key deines Admin-Kontos – der eigene Benutzer lässt sich aber getrennt sperren.": "An application key isn't enough here, not even with “Read & Write”: status, console, files and start/stop only exist in the client API, and it only takes client keys. Instead of a separate user, a client key of your admin account works too – but the separate user can be locked on its own."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",

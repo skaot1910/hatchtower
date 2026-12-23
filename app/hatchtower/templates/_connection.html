@@ -62,7 +62,7 @@
   <div class="howto">
     <strong>{{ _("So bekommst du den Client-API-Key") }}</strong>
     <ol>
-      <li>{{ _("Im Panel unter") }} <strong>{{ _("Admin → Users") }}</strong> {{ _("einen eigenen Benutzer nur für Hatchtower anlegen, z. B. „hatchtower-service“, mit einem langen Zufallspasswort.") }}</li>
+      <li><span class="faint small">{{ _("Empfohlen:") }}</span> {{ _("Im Panel unter") }} <strong>{{ _("Admin → Users") }}</strong> {{ _("einen eigenen Benutzer nur für Hatchtower anlegen, z. B. „hatchtower-service“, mit einem langen Zufallspasswort.") }}</li>
       <li><strong>{{ _("Administrator: Yes") }}</strong> {{ _("setzen. Dann sieht Hatchtower automatisch alle Server, auch neue.") }}</li>
       {% if c.panel_type == 'pelican' %}
       <li>{{ _("Mit diesem Benutzer anmelden, das") }} <strong>{{ _("Profil") }}</strong> {{ _("öffnen, dann") }} <strong>{{ _("API Keys") }}</strong>.</li>
@@ -72,9 +72,10 @@
       <li>{{ _("Einen Key erstellen. Bei") }} <strong>{{ _("Allowed IPs") }}</strong> {% if c.manager_ip %}<span class="mono">{{ c.manager_ip }}</span> {{ _("eintragen, das ist die Adresse dieses Servers") }}{% else %}{{ _("die IP dieses Servers eintragen") }}{% endif %}.</li>
       <li>{{ _("Den Key kopieren. Er beginnt mit") }} <span class="mono">{{ c.panel.client_prefix }}</span> {{ _("und wird nur einmal angezeigt.") }}</li>
     </ol>
+    <p class="faint small">{{ _("Ein Application-Key reicht hier nicht, auch nicht mit „Read & Write“: Status, Konsole, Dateien und Start/Stopp gibt es nur über die Client-API, und die nimmt nur Client-Keys. Statt eines eigenen Benutzers geht auch ein Client-Key deines Admin-Kontos – der eigene Benutzer lässt sich aber getrennt sperren.") }}</p>
     <div class="key-warning">
-      <p><strong>{{ _("Wichtig:") }}</strong> {{ _("{panel} kann Client-Keys nicht einschränken. Der Key darf alles, was der Benutzer darf. Bei einem Administrator heißt das: Er kann alle Server steuern, Dateien löschen und Server neu installieren. Den wirksamsten Schutz bietet die") }} <strong>{{ _("Allowed IP") }}</strong>{{ _(": Der Key funktioniert dann nur von diesem Server aus. Nutze den Benutzer nur für Hatchtower und gib ihm ein langes Passwort mit 2FA.") }}</p>
-      <p><strong>{{ _("Vorsichtiger:") }}</strong> {{ _("Den Benutzer nicht zum Administrator machen, sondern nur als Subuser zu den gewünschten Servern hinzufügen. {panel} begrenzt dann selbst, was möglich ist. Neue Server musst du aber jedes Mal zuweisen.") }}</p>
+      <p><strong>{{ _("Wichtig:") }}</strong> {{ _("{panel} kann Client-Keys nicht einschränken. Der Key darf alles, was der Benutzer darf. Bei einem Administrator heißt das: Er kann alle Server steuern, Dateien löschen und Server neu installieren. Den wirksamsten Schutz bietet die", panel=c.panel.name) }} <strong>{{ _("Allowed IP") }}</strong>{{ _(": Der Key funktioniert dann nur von diesem Server aus. Nutze den Benutzer nur für Hatchtower und gib ihm ein langes Passwort mit 2FA.") }}</p>
+      <p><strong>{{ _("Vorsichtiger:") }}</strong> {{ _("Den Benutzer nicht zum Administrator machen, sondern nur als Subuser zu den gewünschten Servern hinzufügen. {panel} begrenzt dann selbst, was möglich ist. Neue Server musst du aber jedes Mal zuweisen.", panel=c.panel.name) }}</p>
     </div>
   </div>
   <label>{{ _("Client-API-Key") }}
