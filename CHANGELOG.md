@@ -3,6 +3,30 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.43.2-pre.7 – 2026-12-23
+
+Fixes from setting up a fresh Pelican from scratch.
+
+- **Create server**
+  - A panel without any egg no longer shows an empty page but leads to "Add a game"; "Add a game" is also always
+    next to "Expert mode"
+  - New card "Custom size" next to small/medium/large: RAM and disk in GB and CPU cores typed in directly, checked
+    against the free room of the node
+  - "Create ports" on a node without ports uses the node's own IP instead of 0.0.0.0 (for a host name: 0.0.0.0
+    with the name as alias), so players see a real address
+  - Port variables of an egg (e.g. `QUERY_PORT`) use the extra ports the game needs anyway (game port + 1), also
+    without a default; Enshrouded no longer asks for a port it already has. Ports that exist already are skipped
+    when creating, instead of a panel error on a second click
+- **Setup wizard**
+  - The admin key check works while Hatchtower is still read-only (the mode is chosen only afterwards); before, the
+    key was never stored and a read-only error page appeared
+  - Expired entries (30 minutes or a restart) lead back to the first step with a note instead of continuing with
+    Pterodactyl defaults
+  - Client key howto: names the panel being connected, explains why an application key can't replace the client
+    key, marks the separate user as recommended; for Pelican the way to the API keys (user name at the bottom left
+    → Profile → API Keys) and that root admin can only be set on the command line
+- The read-only page says where an owner changes the mode
+
 ## 0.43.2-pre.6 – 2026-12-22
 
 - **Add a game from your own egg file:** under "Add a game" → "Own egg file", owners upload a JSON or YAML egg from
