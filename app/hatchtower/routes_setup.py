@@ -112,6 +112,11 @@ async def setup_page(request: Request, step: str = ""):
         step = ("panel" if not (settings.pterodactyl_url and settings.app_key)
                 else "client" if not settings.client_key else "nodes")
     if step in CONNECTION_STEPS:
+        if draft is None and step != "panel" and not settings.configured:
+            # the entries live only in memory: after 30 minutes or a restart they are gone, start over visibly
+            setup.draft_start(user.id, settings, vault)
+            return back("/setup?step=panel", "Deine Angaben im Assistenten sind verfallen (nach 30 Minuten ohne "
+                                             "Eingabe oder einem Neustart von Hatchtower). Bitte trag sie noch einmal ein.")
         draft = draft or setup.draft_start(user.id, settings, vault)
         panel = PANELS[draft["panel_type"]]
         if step == "client" and panel.single_key:

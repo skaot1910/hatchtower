@@ -9,6 +9,8 @@ import asyncio
 import httpx
 import pytest
 
+from urllib.parse import unquote
+
 from hatchtower import db, diagnose, main, routes_setup, setup
 from hatchtower.config import DB_KEYS
 
@@ -327,3 +329,13 @@ def test_ungueltige_anfrage_zeigt_keine_werte():
         Request({"type": "http", "method": "POST", "path": "/", "headers": []}),
         RequestValidationError([{"loc": ("body", "app_key"), "msg": "bad", "input": APP, "type": "x"}])))
     assert APP.encode() not in response.body and b"app_key" in response.body
+
+
+def test_verfallener_entwurf_fuehrt_zum_ersten_schritt(world, monkeypatch):
+    """After a restart the wizard's entries are gone: say so and start at the panel step, not with defaults."""
+    from hatchtower import setup
+    monkeypatch.setattr(main.settings, "app_key", "")          # not configured yet
+    owner = world.client(world.ids["olga"])
+    setup._drafts.clear()
+    r = owner.get("/setup?step=client", follow_redirects=False)
+    assert r.headers["location"].startswith("/setup?step=panel") and "verfallen" in unquote(r.headers["location"])
