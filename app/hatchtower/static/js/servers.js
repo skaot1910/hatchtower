@@ -26,6 +26,10 @@
       el.className = "pill state-" + s.state;
     });
     scope.querySelectorAll(".power").forEach(function (el) { el.dataset.state = s.state; });
+    scope.querySelectorAll("input[data-bulk]").forEach(function (el) {
+      el.disabled = s.state === "installing" || s.state === "install_failed";
+      if (el.disabled) el.checked = false;
+    });
     if (scope.classList.contains("server-card")) {
       scope.className = scope.className.replace(/\bstate-\S+/g, "").trim() + " state-" + s.state;
     }
@@ -645,7 +649,7 @@
     function boxes() { return Array.prototype.slice.call(document.querySelectorAll("input[data-bulk]")); }
     // „Alle auswählen“ bezieht sich auf die Server, die Status- und Tag-Filter gerade zeigen
     function visibleBoxes() {
-      return boxes().filter(function (b) { return !b.closest(".server-card").classList.contains("filtered-out"); });
+      return boxes().filter(function (b) { return !b.disabled && !b.closest(".server-card").classList.contains("filtered-out"); });
     }
     function update() {
       var chosen = boxes().filter(function (b) { return b.checked; });

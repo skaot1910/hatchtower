@@ -14,7 +14,7 @@
 
 {# Choose a server for a shared start/stop/restart (overview, both views) #}
 {% macro bulk_box(s, preview=False) %}
-{% if not preview and (s.can_start or s.can_stop or s.can_restart) %}<input type="checkbox" class="bulk-box" data-bulk="{{ s.identifier }}" data-can="{{ 'start ' if s.can_start }}{{ 'stop ' if s.can_stop }}{{ 'restart' if s.can_restart }}" aria-label="{{ _("{name} für gemeinsame Aktion auswählen", name=s.name) }}" title="{{ _("Für gemeinsame Aktion auswählen") }}">{% endif %}
+{% if not preview and (s.can_start or s.can_stop or s.can_restart) %}<input type="checkbox" class="bulk-box" data-bulk="{{ s.identifier }}"{% if s.install_state %} disabled{% endif %} data-can="{{ 'start ' if s.can_start }}{{ 'stop ' if s.can_stop }}{{ 'restart' if s.can_restart }}" aria-label="{{ _("{name} für gemeinsame Aktion auswählen", name=s.name) }}" title="{{ _("Für gemeinsame Aktion auswählen") }}">{% endif %}
 {% endmacro %}
 
 {# Switch between the simple and the full view; next = page to come back to #}

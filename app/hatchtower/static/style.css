@@ -423,7 +423,8 @@ a.file-link:hover { color: var(--accent-text); }
 .pbtn-kill { background: transparent; border-color: var(--red-line); color: var(--red); }
 .power[data-state="running"] .pbtn-start, .power[data-state="starting"] .pbtn-start { display: none; }
 .power[data-state="offline"] .pbtn-stop, .power[data-state="offline"] [data-power="restart"],
-.power[data-state="offline"] .pbtn-kill, .power[data-state="suspended"] .pbtn { display: none; }
+.power[data-state="offline"] .pbtn-kill, .power[data-state="suspended"] .pbtn,
+.power[data-state="installing"] .pbtn, .power[data-state="install_failed"] .pbtn { display: none; }
 .server-head .power { margin-left: auto; align-self: flex-start; }
 
 .toasts { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; z-index: 50; max-width: 380px; }
@@ -845,15 +846,15 @@ a.file-link:hover { color: var(--accent-text); }
 /* leere Status ausblenden, damit nur Filter mit Treffern Platz brauchen */
 .sf[data-empty="1"]:not([aria-pressed="true"]):not(.sf-all) { display: none; }
 .sf-running .dot { background: var(--green); }
-.sf-transition .dot { background: var(--amber); }
-.sf-offline .dot { background: var(--red); }
+.sf-transition .dot, .sf-installing .dot { background: var(--amber); }
+.sf-offline .dot, .sf-install-failed .dot { background: var(--red); }
 .sf-suspended .dot { background: var(--pink); }
 .sf-unknown .dot { background: var(--blue); }
 .sf:hover { border-color: var(--accent); color: var(--text); }
 .sf-all[aria-pressed="true"] { background: var(--pill-bg); color: var(--strong); border-color: var(--control); }
 .sf-running[aria-pressed="true"] { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-line); }
-.sf-transition[aria-pressed="true"] { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-line); }
-.sf-offline[aria-pressed="true"] { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-line); }
+.sf-transition[aria-pressed="true"], .sf-installing[aria-pressed="true"] { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-line); }
+.sf-offline[aria-pressed="true"], .sf-install-failed[aria-pressed="true"] { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-line); }
 .sf-suspended[aria-pressed="true"] { background: var(--pink-bg); color: var(--pink-fg); border-color: var(--pink-line); }
 .sf-unknown[aria-pressed="true"] { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--blue-line); }
 .server-card.filtered-out { display: none !important; }
@@ -1088,6 +1089,7 @@ a.file-link:hover { color: var(--accent-text); }
 .card-head .card-title { min-width: 0; }
 .list-view .card-head-link { gap: 12px; }
 .bulk-box { width: 16px; height: 16px; margin: 0; flex: none; cursor: pointer; accent-color: var(--accent-strong); }
+.bulk-box:disabled { opacity: .4; cursor: default; }
 .bulk-all { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; user-select: none; white-space: nowrap; }
 .bulk-all:has(input:disabled) { opacity: .5; cursor: default; }
 @media (min-width: 1101px) { .list-view .server-card { grid-template-columns: minmax(240px, 1.5fr) minmax(240px, 1.5fr) minmax(200px, 1.1fr) auto; } }
@@ -1652,10 +1654,15 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
   .sidebar .brand-titles .brand-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 }
 
+/* Simple view: the columns belong to the list (subgrid), so rows with other or no power buttons stay aligned */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .grid.simple-grid.list-view { grid-template-columns: minmax(220px, 1.2fr) minmax(260px, 1.6fr) minmax(200px, auto); }
+  .list-view .simple-card { grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
 /* Simple view on wide screens: little content, so a narrow list with low rows */
 @media (min-width: 1101px) {
-  .grid.simple-grid.list-view { max-width: 980px; }
-  .list-view .simple-card { display: grid; grid-template-areas: none; grid-template-columns: minmax(200px, 1fr) 230px auto; gap: 0 24px; padding: 10px 18px; }
+  .grid.simple-grid.list-view { max-width: 980px; grid-template-columns: minmax(200px, 1fr) 230px auto; gap: 0 24px; }
+  .list-view .simple-card { display: grid; grid-template-areas: none; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 0 24px; padding: 10px 18px; }
   .list-view .simple-card :is(.card-head, .facts, .power) { grid-area: auto; }
   .list-view .simple-card .card-head { grid-column: 1; grid-row: 1; }
   .list-view .simple-card .facts { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -1726,8 +1733,7 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
 }
 @media (min-width: 1440px) {
   /* simple view, enough room: address and password side by side in fixed columns */
-  .grid.simple-grid.list-view { max-width: 1080px; }
-  .list-view .simple-card { grid-template-columns: minmax(240px, 1fr) 480px auto; }
+  .grid.simple-grid.list-view { max-width: 1080px; grid-template-columns: minmax(240px, 1fr) 480px auto; }
   .list-view .simple-card .facts { grid-template-columns: 270px 190px; gap: 0 20px; }
 }
 /* copyable values have a small hover padding; in list rows they start on the same edge as plain values */
@@ -1863,6 +1869,8 @@ details.presence-details { margin: 8px 0 14px; }
 .pill.state-install_failed .dot { background: var(--red); }
 .server-card.state-installing { box-shadow: inset 0 3px 0 var(--amber), var(--shadow-card); }
 .server-card.state-install_failed { box-shadow: inset 0 3px 0 var(--red), var(--shadow-card); }
+.list-view .server-card.state-installing { box-shadow: inset 4px 0 0 var(--amber); }
+.list-view .server-card.state-install_failed { box-shadow: inset 4px 0 0 var(--red); }
 .first-steps-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .first-steps-list li span { display: inline-block; width: 1.2em; color: var(--muted); }
 .first-steps-list li.is-done { color: var(--muted); }

@@ -85,6 +85,11 @@ def test_waehrend_der_installation_kein_start(world):
     r = owner.post("/api/servers/srv-a/power", json={"signal": "start"}, headers={"X-CSRF-Token": owner.csrf})
     assert r.status_code == 409 and "installiert" in r.json()["error"]
     assert world.ptero.writes == []
+    # Overview: the row keeps its buttons (hidden by state in the CSS) and its checkbox, but cannot be selected
+    page = owner.get("/").text
+    row = page.split('data-ident="srv-a"')[1].split("</article>")[0]
+    assert 'data-state="installing"' in row and 'data-power="start"' in row
+    assert 'data-bulk="srv-a" disabled' in row and 'data-filter="installing"' in page
 
 
 def test_eula_akzeptieren(world):

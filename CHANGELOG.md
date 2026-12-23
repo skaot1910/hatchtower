@@ -3,6 +3,15 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## Unreleased
+
+**Fixed**
+- Overview: a server that is being installed no longer breaks the list – the coloured strip is on the left like
+  everywhere else, the checkbox stays (disabled) and the columns line up. In the simple view this also goes for running
+  next to stopped servers
+- Start button and checkbox appear on their own once the installation is done, without reloading the page
+- Status filter: "installing" and "Installation failed" can be selected
+
 ## 0.44.1 – 2026-12-23
 
 **Fixed**
