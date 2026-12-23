@@ -166,7 +166,9 @@ def clean_text(value: str, limit: int) -> str:
 # -- Admin key (System → Panel and setup wizard) ----------------------------------------------
 
 async def test_admin_key(key: str) -> list[dict]:
-    temp = dataclasses.replace(settings, admin_key=key)
+    # The check only sends requests that change nothing (empty bodies, answered with 422), so it also runs
+    # while Hatchtower is still read-only – in the setup wizard the mode is chosen only after this step.
+    temp = dataclasses.replace(settings, admin_key=key, manager_mode="read-write")
     c = main.make_client(temp)
     try:
         return await c.admin_check()

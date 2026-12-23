@@ -209,3 +209,12 @@ def test_application_key_als_admin_key(world, monkeypatch):
 def test_assistent_fragt_nach_server_anlegen(world):
     page = world.client(world.ids["olga"]).get("/setup?step=admin").text
     assert "Möchtest du mit Hatchtower auch neue Gameserver anlegen?" in page
+
+
+def test_admin_key_pruefung_auch_im_modus_nur_lesen(world, monkeypatch):
+    """In the setup wizard the admin key comes before the mode: its check (requests that change nothing) must run."""
+    world.read_only(True)
+    monkeypatch.setattr(main.settings, "admin_key", "")
+    monkeypatch.setattr(main, "make_client", lambda settings: FakePtero(settings))
+    r = post(world, world.ids["olga"], "/admin/connection/admin-key", {"admin_key": "ptla_" + "d" * 43})
+    assert "gespeichert" in message(r) and main.settings.admin_key == "ptla_" + "d" * 43

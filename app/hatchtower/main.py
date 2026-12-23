@@ -452,9 +452,10 @@ async def _read_only(request: Request, exc: ReadOnlyViolation):
     audit.record("readonly.blocked", result="blocked", user_id=getattr(user, "id", None),
                  username=getattr(user, "username", None), ip=ip_of(request), detail=str(exc))
     if request.url.path.startswith("/api/"):
-        return JSONResponse({"error": i18n.t("Der Manager ist im Read-Only-Modus.")}, status_code=403)
-    return render(request, "error.html", status=403, title="Read-Only-Modus",
-                  message="Der Manager ist im Read-Only-Modus. Schreibzugriffe auf {panel} sind gesperrt.")
+        return JSONResponse({"error": i18n.t("Hatchtower ist im Modus „Nur lesen“.")}, status_code=403)
+    return render(request, "error.html", status=403, title="Modus „Nur lesen“",
+                  message="Hatchtower ist im Modus „Nur lesen“ und ändert nichts in {panel}. Ein Owner kann das unter "
+                          "System → Panel → Modus auf „Lesen und steuern“ umstellen.")
 
 
 def load_servers(user: UserContext) -> list[dict]:

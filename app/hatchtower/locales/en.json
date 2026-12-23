@@ -151,7 +151,6 @@
   "Der Key muss mit „{prefix}“ beginnen.": "The key must start with “{prefix}”.",
   "Der Manager ist im Read-Only-Modus.": "The manager is in read-only mode.",
   "Der Manager ist im Read-Only-Modus. Automationen werden gespeichert, aber nicht ausgeführt.": "The manager is in read-only mode. Automations are saved but not executed.",
-  "Der Manager ist im Read-Only-Modus. Schreibzugriffe auf {panel} sind gesperrt.": "The manager is in read-only mode. Write access to {panel} is blocked.",
   "Der Server ist nicht gestartet.": "The server is not running.",
   "Der {which} hat nicht genug Rechte (HTTP 403).": "The {which} does not have enough permissions (HTTP 403).",
   "Details": "Details",
@@ -3006,7 +3005,10 @@
   "Ein Application-Key reicht hier nicht, auch nicht mit „Read & Write“: Status, Konsole, Dateien und Start/Stopp gibt es nur über die Client-API, und die nimmt nur Client-Keys. Statt eines eigenen Benutzers geht auch ein Client-Key deines Admin-Kontos – der eigene Benutzer lässt sich aber getrennt sperren.": "An application key isn't enough here, not even with “Read & Write”: status, console, files and start/stop only exist in the client API, and it only takes client keys. Instead of a separate user, a client key of your admin account works too – but the separate user can be locked on its own.",
   "Zum Root Admin machen: Das geht bei Pelican nicht in der Oberfläche, nur auf dem Panel-Server. Am einfachsten legst du den Benutzer gleich dort an:": "Make it Root Admin: Pelican can't do that in its interface, only on the panel server. The easiest is to create the user there right away:",
   ". Dann sieht Hatchtower automatisch alle Server, auch neue.": ". Then Hatchtower sees all servers automatically, new ones too.",
-  "Deine Angaben im Assistenten sind verfallen (nach 30 Minuten ohne Eingabe oder einem Neustart von Hatchtower). Bitte trag sie noch einmal ein.": "Your entries in the wizard have expired (after 30 minutes without input or a restart of Hatchtower). Please enter them again."
+  "Deine Angaben im Assistenten sind verfallen (nach 30 Minuten ohne Eingabe oder einem Neustart von Hatchtower). Bitte trag sie noch einmal ein.": "Your entries in the wizard have expired (after 30 minutes without input or a restart of Hatchtower). Please enter them again.",
+  "Hatchtower ist im Modus „Nur lesen“.": "Hatchtower is in “Read only” mode.",
+  "Modus „Nur lesen“": "“Read only” mode",
+  "Hatchtower ist im Modus „Nur lesen“ und ändert nichts in {panel}. Ein Owner kann das unter System → Panel → Modus auf „Lesen und steuern“ umstellen.": "Hatchtower is in “Read only” mode and changes nothing in {panel}. An owner can switch it to “Read and control” under System → Panel → Mode."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",
