@@ -3,7 +3,7 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
-## Unreleased
+## 0.44.2-pre.1 – 2026-12-23
 
 **Fixed**
 - Overview: a server that is being installed no longer breaks the list – the coloured strip is on the left like
