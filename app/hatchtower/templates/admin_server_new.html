@@ -145,6 +145,17 @@
         {% if not z.fits %}<span class="small level-text-warning">{{ _("passt nicht mehr auf die Node") }}</span>{% endif %}
       </label>
       {% endfor %}
+      {% set cz = g.own %}
+      <label class="size-card size-custom{% if not cz.fits %} is-tight{% endif %}">
+        <input type="radio" name="size" value="eigene" {% if g.size == 'eigene' %}checked{% endif %}>
+        <strong>{{ _("Eigene Größe") }}</strong>
+        <span class="custom-size-fields">
+          <span><input type="number" name="custom_ram" value="{{ '%g'|format(cz.ram_gb) }}" min="0.25" max="1024" step="0.25" inputmode="decimal" aria-label="{{ _("RAM in GB") }}" data-custom-size> {{ _("GB RAM") }}</span>
+          <span><input type="number" name="custom_disk" value="{{ '%g'|format(cz.disk_gb) }}" min="1" max="10000" step="1" inputmode="decimal" aria-label="{{ _("Speicher in GB") }}" data-custom-size> {{ _("GB Speicher") }}</span>
+          <span><input type="number" name="custom_cpu" value="{{ '%g'|format(cz.cores) }}" min="0.25" max="128" step="0.25" inputmode="decimal" aria-label="{{ _("CPU-Kerne") }}" data-custom-size> {{ _("CPU-Kern(e)") }}</span>
+        </span>
+        {% if not cz.fits and g.size == 'eigene' %}<span class="small level-text-warning">{{ _("passt nicht mehr auf die Node") }}</span>{% endif %}
+      </label>
     </fieldset>
     <p class="faint small">{% if g.game and g.game.sizes %}{{ _("Richtwerte; mit Mods, großen Welten oder vielen Spielern eher eine Stufe größer. Ändern geht später jederzeit.") }}{% else %}{{ _("Richtwerte. Was dein Spiel wirklich braucht, steht meist in der Beschreibung des Eggs oder beim Hersteller. Ändern geht später jederzeit.") }}{% endif %}
       {% if g.room_text %}{{ _("Frei auf der Node: {frei}.", frei=g.room_text) }}{% endif %}</p>

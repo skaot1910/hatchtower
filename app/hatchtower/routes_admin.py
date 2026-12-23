@@ -584,13 +584,15 @@ async def guided_context(egg_id: str, node: str, values) -> dict | None:
     fields = eggsetup.fields_for(egg["variables"])
     size_list = eggsetup.sizes(egg, game)
     size = str(values.get("size") or "")
+    own, own_error = eggsetup.custom_size(values, next(z for z in size_list if z["key"] == "mittel"))
     nodes, users = await c.admin_nodes(), await c.admin_users()
-    wanted_memory = next((z["memory"] for z in size_list if z["key"] == (size or "mittel")), 0)
+    wanted_memory = own["memory"] if size == "eigene" else \
+        next((z["memory"] for z in size_list if z["key"] == (size or "mittel")), 0)
     node, free, capacity = await choose_node(c, nodes, str(values.get("node") or node), wanted_memory)
     room_memory, room_disk = free_mib(capacity, "memory"), free_mib(capacity, "disk")
-    for z in size_list:
+    for z in [*size_list, own]:
         z["fits"] = (room_memory is None or z["memory"] <= room_memory) and (room_disk is None or z["disk"] <= room_disk)
-    if size not in eggsetup.SIZE_KEYS:
+    if size not in eggsetup.SIZE_KEYS and size != "eigene":
         fitting = [z["key"] for z in size_list if z["fits"]]
         size = "mittel" if "mittel" in fitting else (fitting[-1] if fitting else "klein")
     plan = eggsetup.plan_ports(free, game, fields)
@@ -610,7 +612,7 @@ async def guided_context(egg_id: str, node: str, values) -> dict | None:
                 i18n.t("Für alle Funktionen fehlen Ports: {ports}.", ports=", ".join(map(str, ports))))
         checks.append({"level": "error" if plan["primary"] is None else "warning", "text": text,
                        "ports": ports, "ip": ip, "alias": alias, "node": node})
-    chosen = next(z for z in size_list if z["key"] == size)
+    chosen = own if size == "eigene" else next(z for z in size_list if z["key"] == size)
     if not chosen["fits"]:
         checks.append({"level": "warning", "text": i18n.t(
             "Auf der Node sind noch {ram} RAM und {disk} Speicher frei; „{size}“ braucht {need_ram} und {need_disk}. Wähle eine kleinere Größe oder gib im Panel Platz frei.",
@@ -633,6 +635,7 @@ async def guided_context(egg_id: str, node: str, values) -> dict | None:
         room_text = i18n.t("{ram} RAM, {disk} Speicher", ram=eggsetup.fmt_gb(room_memory),
                            disk=eggsetup.fmt_gb(room_disk) if room_disk is not None else "∞")
     return {
+        "chosen": chosen, "own": own, "own_error": own_error,
         "title": title, "initials": eggsetup.initials(title), "room_text": room_text, "limits": limits,
         "features": features, "size_fits": chosen["fits"], "field_values": field_values,
         "primary": str(values.get("allocation") or (plan["primary"] or {}).get("id", "")),
@@ -692,7 +695,9 @@ async def create_guided(request: Request, owner, form):
     name = clean_text(form.get("name", ""), 191)
     if not name:
         errors["name"] = i18n.t("Bitte gib dem Server einen Namen.")
-    size = next(z for z in g["sizes"] if z["key"] == g["size"])
+    size = g["chosen"]
+    if g["size"] == "eigene" and g["own_error"]:
+        errors["size"] = g["own_error"]
     limits = {"memory": size["memory"], "swap": 0, "disk": size["disk"], "io": 500, "cpu": size["cpu"], "threads": ""}
     limits = {k: v for k, v in limits.items() if k in c.LIMIT_FIELDS}
     features = {k: v for k, v in {"databases": 0, "allocations": 0, "backups": 2, "schedules": 0}.items()

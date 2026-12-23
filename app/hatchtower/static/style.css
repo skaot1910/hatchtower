@@ -1889,3 +1889,5 @@ details.glossary[open] > summary { background: var(--accent-bg); color: var(--ac
 .egg-list li[hidden] { display: none; }
 .add-game { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
 .egg-script { max-height: 420px; overflow: auto; white-space: pre; font-size: 12.5px; }
+.custom-size-fields { display: grid; gap: 6px; }
+.custom-size-fields input { width: 5.5em; padding: 4px 6px; }

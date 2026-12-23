@@ -50,6 +50,16 @@
     });
   }
 
+  // Typing into "Eigene Größe" selects that card
+  function startCustomSize() {
+    document.querySelectorAll("[data-custom-size]").forEach(function (input) {
+      input.addEventListener("focus", function () {
+        var radio = input.closest(".size-card").querySelector('input[type="radio"]');
+        if (radio) radio.checked = true;
+      });
+    });
+  }
+
   function startServerWaiting() {
     var box = document.getElementById("server-waiting");
     if (!box) return;
@@ -95,6 +105,7 @@
     startGameSearch();
     startNameSync();
     startPasswordButtons();
+    startCustomSize();
     startServerWaiting();
   };
 })(window.Hatchtower);

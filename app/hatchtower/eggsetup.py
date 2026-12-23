@@ -420,6 +420,31 @@ def sizes(egg: dict, game: Game | None) -> list[dict]:
     return result
 
 
+CUSTOM_RANGES = {"custom_ram": (0.25, 1024), "custom_disk": (1, 10000), "custom_cpu": (0.25, 128)}
+
+
+def custom_size(values, default: dict) -> tuple[dict, str]:
+    """"Eigene Größe": RAM and disk in GB and CPU in cores as typed (comma or point), next to the presets.
+    Returns the size like the presets and an error text ("" = fine); missing values come from default."""
+    error = ""
+    numbers = {}
+    for name, fallback in (("custom_ram", default["memory"] / GB), ("custom_disk", default["disk"] / GB),
+                           ("custom_cpu", default["cpu"] / 100)):
+        raw = str(values.get(name) or "").strip().replace(",", ".")
+        low, high = CUSTOM_RANGES[name]
+        try:
+            value = float(raw) if raw else fallback
+        except ValueError:
+            value, error = fallback, t("Eigene Größe: bitte nur Zahlen eingeben, z. B. 4 oder 1,5.")
+        if not low <= value <= high:
+            value, error = fallback, t("Eigene Größe: RAM 0,25–1024 GB, Speicher 1–10000 GB, CPU 0,25–128 Kerne.")
+        numbers[name] = value
+    ram, disk, cores = numbers["custom_ram"], numbers["custom_disk"], numbers["custom_cpu"]
+    return ({"key": "eigene", "label": t("Eigene Größe"), "memory": int(ram * GB), "disk": int(disk * GB),
+             "cpu": int(round(cores * 100)), "players": None, "memory_text": fmt_gb(ram * GB),
+             "disk_text": fmt_gb(disk * GB), "cores": cores, "ram_gb": ram, "disk_gb": disk}, error)
+
+
 def fmt_gb(mib: float) -> str:
     if mib < GB:
         return f"{int(mib)} MB"

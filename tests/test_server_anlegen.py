@@ -156,3 +156,16 @@ def test_erste_ports_auf_der_ip_der_node(world, monkeypatch):
     monkeypatch.setattr(world.ptero, "node_allocations", no_ports)
     page = world.client(world.ids["olga"]).get("/admin/servers/new?egg=5").text
     assert 'name="ip" value="10.0.0.9"' in page
+
+
+def test_eigene_groesse_in_gb(world):
+    """Next to small/medium/large: RAM and disk in GB and CPU cores typed in by hand (comma or point)."""
+    page = world.client(world.ids["olga"]).get("/admin/servers/new?egg=5").text
+    assert 'value="eigene"' in page and 'name="custom_ram"' in page
+    r = post(world, world.ids["olga"], "/admin/servers/new",
+             {**GUIDED, "size": "eigene", "custom_ram": "3,5", "custom_disk": "25", "custom_cpu": "1.5"})
+    assert r.headers["location"].startswith("/admin/servers/new/done")
+    body = world.ptero.writes[0][3]
+    assert (body["limits"]["memory"], body["limits"]["disk"], body["limits"]["cpu"]) == (3584, 25600, 150)
+    r = post(world, world.ids["olga"], "/admin/servers/new", {**GUIDED, "size": "eigene", "custom_ram": "viel"})
+    assert r.status_code == 422 and "nur Zahlen" in r.text
