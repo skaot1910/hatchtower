@@ -1350,10 +1350,8 @@
   "Hatchtower nutzt die Admin-Rechte nur lesend. Konsole, Uploads und Downloads laufen über den Wings-Proxy von Calagopus oder direkt über Wings, je nachdem, was am Node eingestellt ist.": "Hatchtower only uses the admin rights for reading. Console, uploads and downloads go through the Calagopus Wings proxy or directly to Wings, depending on the node settings.",
   "Hatchtower verwaltet die Game-Server eines dieser Panels. Welches angebunden ist, legt der Owner bei der Einrichtung fest und kann es unter Verbindung ändern.": "Hatchtower manages the game servers of one of these panels. The owner picks which one during setup and can change it under Connection.",
   "Im Pelican-Panel in den": "In the Pelican panel, switch to the",
-  "Mit diesem Benutzer anmelden, das": "Log in as this user, open the",
   "Mit diesem Benutzer anmelden, im Konto": "Log in as this user, open",
   "Panel": "Panel",
-  "Profil": "profile",
   "Rechte:": "Permissions:",
   "Rechte|Benutzer": "User",
   "So bekommst du den API-Key": "How to get the API key",
@@ -3020,7 +3018,10 @@
   "GB RAM": "GB RAM",
   "GB Speicher": "GB disk",
   "CPU-Kern(e)": "CPU core(s)",
-  "Diese Ports gibt es im Panel schon.": "These ports already exist in the panel."
+  "Diese Ports gibt es im Panel schon.": "These ports already exist in the panel.",
+  "Mit diesem Benutzer anmelden, unten links auf den Benutzernamen, dann": "Sign in with this user, click the user name at the bottom left, then",
+  "Profile": "Profile",
+  "und dort": "and there"
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",
