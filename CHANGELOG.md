@@ -3,6 +3,15 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.44.1 – 2026-12-23
+
+**Fixed**
+- Creating a server (guided) was blocked with "The node has 0 MB RAM and 0 MB disk left" when the limits of all
+  servers together reached the limit of the node in the panel – even with plenty of room on the machine. The panels
+  do not enforce that limit for a chosen port, so it is only a hint now
+- The form shows what the panel has allotted on the node ("48 GB of 32 GB RAM") instead of calling it free space, and
+  says that these are upper limits, not what the servers really use
+
 ## 0.44.0 – 2026-12-23
 
 Includes everything from 0.43.2-pre.1 to 0.43.2-pre.7. Database migration 43 runs on its own.
