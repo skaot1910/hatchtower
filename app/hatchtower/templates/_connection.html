@@ -63,7 +63,11 @@
     <strong>{{ _("So bekommst du den Client-API-Key") }}</strong>
     <ol>
       <li><span class="faint small">{{ _("Empfohlen:") }}</span> {{ _("Im Panel unter") }} <strong>{{ _("Admin → Users") }}</strong> {{ _("einen eigenen Benutzer nur für Hatchtower anlegen, z. B. „hatchtower-service“, mit einem langen Zufallspasswort.") }}</li>
+      {% if c.panel_type == 'pelican' %}
+      <li>{{ _("Zum Root Admin machen: Das geht bei Pelican nicht in der Oberfläche, nur auf dem Panel-Server. Am einfachsten legst du den Benutzer gleich dort an:") }} <span class="mono">cd /var/www/pelican &amp;&amp; php artisan p:user:make --admin</span>{{ _(". Dann sieht Hatchtower automatisch alle Server, auch neue.") }}</li>
+      {% else %}
       <li><strong>{{ _("Administrator: Yes") }}</strong> {{ _("setzen. Dann sieht Hatchtower automatisch alle Server, auch neue.") }}</li>
+      {% endif %}
       {% if c.panel_type == 'pelican' %}
       <li>{{ _("Mit diesem Benutzer anmelden, das") }} <strong>{{ _("Profil") }}</strong> {{ _("öffnen, dann") }} <strong>{{ _("API Keys") }}</strong>.</li>
       {% else %}

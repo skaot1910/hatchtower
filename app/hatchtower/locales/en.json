@@ -3003,7 +3003,9 @@
   "Zum Hochladen braucht Hatchtower einen Admin-Key und den Modus „Lesen und steuern“.": "To upload, Hatchtower needs an admin key and the mode “Read and control”.",
   "Zur Verbindung": "To the connection",
   "Empfohlen:": "Recommended:",
-  "Ein Application-Key reicht hier nicht, auch nicht mit „Read & Write“: Status, Konsole, Dateien und Start/Stopp gibt es nur über die Client-API, und die nimmt nur Client-Keys. Statt eines eigenen Benutzers geht auch ein Client-Key deines Admin-Kontos – der eigene Benutzer lässt sich aber getrennt sperren.": "An application key isn't enough here, not even with “Read & Write”: status, console, files and start/stop only exist in the client API, and it only takes client keys. Instead of a separate user, a client key of your admin account works too – but the separate user can be locked on its own."
+  "Ein Application-Key reicht hier nicht, auch nicht mit „Read & Write“: Status, Konsole, Dateien und Start/Stopp gibt es nur über die Client-API, und die nimmt nur Client-Keys. Statt eines eigenen Benutzers geht auch ein Client-Key deines Admin-Kontos – der eigene Benutzer lässt sich aber getrennt sperren.": "An application key isn't enough here, not even with “Read & Write”: status, console, files and start/stop only exist in the client API, and it only takes client keys. Instead of a separate user, a client key of your admin account works too – but the separate user can be locked on its own.",
+  "Zum Root Admin machen: Das geht bei Pelican nicht in der Oberfläche, nur auf dem Panel-Server. Am einfachsten legst du den Benutzer gleich dort an:": "Make it Root Admin: Pelican can't do that in its interface, only on the panel server. The easiest is to create the user there right away:",
+  ". Dann sieht Hatchtower automatisch alle Server, auch neue.": ". Then Hatchtower sees all servers automatically, new ones too."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",
