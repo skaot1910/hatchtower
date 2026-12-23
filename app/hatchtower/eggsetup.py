@@ -471,7 +471,8 @@ def plan_ports(free: list[dict], game: Game | None, fields: list[Field]) -> dict
     wanted = game.port if game and game.port else None
     offsets = game.extra if game else ()
     variables = port_fields(fields)
-    need = len(offsets) + sum(1 for f in variables if not _same_as_main(f, wanted))
+    # port variables use the game's extra ports first, so only what goes beyond them counts on top
+    need = max(len(offsets), sum(1 for f in variables if not _same_as_main(f, wanted)))
 
     def fits(ip: str, port: int) -> bool:
         ports = by_ip[ip]
@@ -487,10 +488,15 @@ def plan_ports(free: list[dict], game: Game | None, fields: list[Field]) -> dict
     if plan["primary"] is None:
         plan["missing"] = [wanted or 25565] + [(wanted or 25565) + o for o in offsets]
         base = wanted or 25565
+        spare = len(offsets)                     # extra ports of the game that port variables can use
         for f in variables:
-            if not _same_as_main(f, wanted) and _default_port(f) not in plan["missing"]:
-                base += 1
-                plan["missing"].append(_default_port(f) or base)
+            if _same_as_main(f, wanted) or _default_port(f) in plan["missing"]:
+                continue
+            if spare and _default_port(f) is None:
+                spare -= 1
+                continue
+            base += 1
+            plan["missing"].append(_default_port(f) or base)
         return plan
 
     primary = plan["primary"]
@@ -504,16 +510,19 @@ def plan_ports(free: list[dict], game: Game | None, fields: list[Field]) -> dict
             taken.add(a["id"])
         else:
             plan["missing"].append(primary["port"] + offset)
+    unmapped = [primary["port"] + o for o in offsets]
     for f in variables:
         if _same_as_main(f, wanted):
             plan["env"][f.env] = primary["port"]
             continue
         default = _default_port(f)
-        planned = next((p for p in plan["additional"] if p["port"] == default), None)
-        if planned is not None:                  # e.g. the query port is the game port + 1 planned above
-            plan["env"][f.env] = planned["port"]
-            continue
-        if default in plan["missing"]:           # already asked to create it for the offset
+        # The game's own extra ports (e.g. query = game port + 1) serve its port variables first: by default port,
+        # else in order – an egg's QUERY_PORT often has no default at all
+        offset = default if default in unmapped else (unmapped[0] if unmapped and default is None else None)
+        if offset is not None:
+            unmapped.remove(offset)
+            if offset not in plan["missing"]:
+                plan["env"][f.env] = offset
             continue
         a = ports.get(default) if default else None
         if a is None or a["id"] in taken:

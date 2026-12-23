@@ -111,3 +111,12 @@ def test_query_variable_nutzt_den_eingeplanten_port():
     assert [a["port"] for a in plan["additional"]] == [15637]
     plan = e.plan_ports([], e.find_game("Enshrouded"), fields)
     assert plan["missing"] == [15636, 15637]
+
+
+def test_query_variable_ohne_standard_nutzt_port_plus_eins():
+    """The real Enshrouded egg: QUERY_PORT is required but has no default."""
+    free = [{"id": str(p), "ip": "10.0.0.1", "alias": "", "port": p} for p in (15636, 15637)]
+    fields = e.fields_for([var("QUERY_PORT", "required|numeric", "")])
+    plan = e.plan_ports(free, e.find_game("Enshrouded"), fields)
+    assert plan["missing"] == [] and plan["env"] == {"QUERY_PORT": 15637}
+    assert e.plan_ports([], e.find_game("Enshrouded"), fields)["missing"] == [15636, 15637]
