@@ -8,7 +8,7 @@ Leitlinie: Was im Egg steht, wird ausgewertet (Variablenregeln, Variablennamen, 
 Standardwerte). Eine kleine Tabelle bekannter Spiele ergänzt nur Komfort (Spielerzahl je Größe, Klartexte), nie
 Pflicht. Keine Spiellogos im Repo (Initialen wie bei den Serverkarten), kein externer Portprüfdienst.
 
-## Stand (22.12.2026, 0.43.2-pre.3)
+## Stand (23.12.2026, 0.44.0)
 Schritte 1–7 umgesetzt und auf den Test-Instanzen geprüft (Pterodactyl CT 102, Pelican CT 121, Calagopus CT 122:
 anlegen, installieren, starten, löschen). Nicht umgesetzt: Links in Kurzmeldungen (M7), Installationsfortschritt als
 Balken (die Konsole zeigt das Installationsprotokoll).

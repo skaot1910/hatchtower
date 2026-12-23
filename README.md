@@ -19,7 +19,7 @@ controls it through the panel's API – your panel keeps running as before.
 **A Claude project:** Hatchtower was written with [Claude](https://claude.ai) (Anthropic), guided and tested by me.
 
 ![Pterodactyl](https://img.shields.io/badge/Pterodactyl-1.15-5f545a)
-![Pelican](https://img.shields.io/badge/Pelican-1.0.0--rc.1-5f545a)
+![Pelican](https://img.shields.io/badge/Pelican-1.0-5f545a)
 ![Calagopus](https://img.shields.io/badge/Calagopus-1.2-5f545a)
 ![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20DE-5f545a)
 ![License](https://img.shields.io/badge/License-AGPL--3.0-5f545a)
@@ -85,7 +85,13 @@ door that keeps the panel inside the home network.
 - **Support report** without keys or passwords, for asking for help
 - **Donate button** and supporter list (optional, e.g. with PayPal) to share server costs with your friends
 - **Works as an app** on phones and tablets (add to home screen)
-- **Server administration** (optional): create servers, change resources, ports and startup parameters
+- **Create servers, guided** (optional, with an admin key): pick a game, a name and a size – node, ports, Docker
+  image and startup variables are filled in from the egg; checks before creating, install progress, "how to
+  connect" afterwards. Change resources, ports and startup parameters later; the full form stays as expert mode
+- **Add a game**: more than 250 ready-made eggs from the pelican-eggs collections, or your own egg file
+  (Pelican and Calagopus import it directly, Pterodactyl gets the file and the steps)
+- **Help for beginners**: a "?" next to technical words, a first-steps checklist, plain error messages and hints
+  for common start problems (EULA, Java version, port in use, memory, disk)
 - **Read-only mode**, own name and logo, dark and light theme, English and German
 
 ## 3. Screenshots
@@ -140,7 +146,7 @@ All screenshots use a test panel with made-up servers and users.
   1 CPU core, 512 MB RAM, 2 GB disk
 - **Network access** from that machine to the panel and to **Wings** on each node (usually port `8080`;
   with Calagopus and its Wings proxy, the panel is enough)
-- **Root access** for the installation, and internet access to GitHub for installing and updating
+- **Root access** for the installation, and internet access to GitHub for installing, updating and "Add a game"
 
 ## 5. Installation
 
@@ -191,13 +197,16 @@ At the end the installer shows the **address** (`http://<ip>:8000/setup`) and a 
 Open the address from the installer. A wizard guides you through:
 
 1. **Owner account** – setup code, username and password (at least 15 characters)
-2. **Panel** – type, address and API key(s); the wizard shows where to find them
+2. **Panel** – type, address and API key(s); the wizard shows where to find them, step by step for each panel
 3. **Wings** – nodes are found and checked automatically
 4. **Check and save** – everything is tested without changing anything on your panel
-5. **Options** – mode, player address, time zone, default view
+5. **Server administration** (optional) – asks whether you also want to create servers; then add the admin key
+6. **Options** – mode, player address, time zone, default view
+7. **Legal pages** (optional) – templates for imprint and privacy policy
 
-> **Note:** Hatchtower starts in **read-only mode**. Switch to **"Read and control"** under
-> **System → Panel → Mode** when you are ready.
+> **Mode:** "Read only" changes nothing in the panel – good for trying it out. "Read and control" is needed for
+> start/stop, files and creating servers; it is preselected when an admin key is stored. Change it any time under
+> **System → Panel → Mode**.
 
 <img src="docs/screenshots/connection-wizard.png" alt="The connection wizard explains how to get the API key" width="80%">
 
@@ -205,10 +214,14 @@ Open the address from the installer. A wizard guides you through:
 
 **Pterodactyl and Pelican need two keys:**
 
-1. **Application API key** (admin area → Application API / API Keys) with **all permissions on "Read"**.
-2. **Client API key** of a **dedicated panel user** (e.g. `hatchtower-service`) – administrator, or subuser of
-   selected servers. Create it in that user's account under API Credentials / API Keys and set
-   **Allowed IPs** to your Hatchtower machine.
+1. **Application API key** (admin area → Application API / API Keys) with **all permissions on "Read"**. Pelican
+   can limit it to an IP (**Allowed IPs**), Pterodactyl can't.
+2. **Client API key** – status, console, files and start/stop only exist in the client API, so an application
+   key can't replace it, whatever its permissions. Recommended: a **dedicated panel user** (e.g.
+   `hatchtower-service`) as administrator, or as subuser of selected servers; the key of your own admin account
+   works too. Pterodactyl: account icon → API Credentials. Pelican: user name at the bottom left → Profile →
+   API Keys; Pelican makes a user root admin only on the command line
+   (`php artisan p:user:make --admin` in `/var/www/pelican`). Set **Allowed IPs** to your Hatchtower machine.
 
 **Calagopus needs one key** from a dedicated admin user: Admin – read nodes and servers; Server – everything
 except `sftp` and `query-raw`; set **Allowed IPs**.
@@ -216,9 +229,12 @@ except `sftp` and `query-raw`; set **Allowed IPs**.
 > **Important:** a client key can do everything its user can. Use a dedicated user, Allowed IPs and two-factor
 > authentication.
 
-**Optional admin key for server administration:** with an additional key that has write access (Pterodactyl/Pelican:
-Servers and Allocations on "Read & Write"), owners can create servers in Hatchtower and change resources, ports and
-startup parameters. Without it these features stay locked; add or remove it any time under **System → Panel**.
+**Optional admin key for server administration:** with a key that has write access (Pterodactyl/Pelican: Servers
+and Allocations on "Read & Write", the rest on "Read"), owners can create servers in Hatchtower and change
+resources, ports and startup parameters. If you gave the application key these rights already, it can serve as
+admin key too – one key less. For **Add a game**, Pelican also needs Eggs on "Read & Write", Calagopus
+`eggs.create` and `nests.read`. Without the admin key these features stay locked; add or remove it any time under
+**System → Panel**.
 
 Keys are stored encrypted and never shown again. Change them under **System → Panel**.
 
@@ -269,6 +285,8 @@ hatchtower update
 ```
 
 The database is backed up first; if the new version does not start, Hatchtower rolls back automatically.
+**Back to the previous version** at any time under **System → Updates** or with `hatchtower rollback` – if the
+update changed the database, the backup from before the update comes back (the page says so first).
 Pre-releases are only offered if you switch on **Receive pre-releases** under **System → Updates**.
 What changed is listed under [Releases](https://github.com/skaot1910/hatchtower/releases).
 
@@ -294,6 +312,8 @@ Then delete the Hatchtower API keys in your panel. Backups on your backup drive 
 |---|---|
 | Page does not open | Check address/port, `systemctl status hatchtower`, `--allow` list |
 | Setup code expired | `hatchtower setup-token` |
+| No game to choose when creating a server | The panel has no egg yet – **Add a game** on the same page |
+| Something broke after an update | **System → Updates → Back to the previous version** or `hatchtower rollback` |
 | API key rejected (401/403) | Right key in the right field? Hatchtower IP in **Allowed IPs**? Repair under **System → Panel** |
 | Console, files or backups don't work | Hatchtower cannot reach **Wings** (port `8080`) – check firewalls |
 | Start/Stop buttons missing | Read-only mode or missing permission |
@@ -320,13 +340,14 @@ checks, enforced read-only mode, encrypted storage of keys.
 
 **Do my friends need a panel account?** No, only a Hatchtower account via invite link.
 
-**Does it replace my panel?** No. Servers, eggs and nodes are still managed in the panel.
+**Does it replace my panel?** No. Nodes and the panel's own settings stay in the panel. With an admin key you can
+create servers and add games (eggs) from Hatchtower – they are created in the panel.
 
 **Does it show player counts?** Yes, in the *Players* tab – exact where the game answers a query (Steam,
 Minecraft) or logs joins in the console, otherwise as an estimate from network traffic. The source is always shown.
 
 **Does Hatchtower phone home?** No, there is no telemetry. It only connects to your panel and Wings, to GitHub
-(twice a day, to look for updates), to your game servers (Steam and Minecraft query, for the in-game server name and player count) and to the
+(twice a day, to look for updates, and for the egg list when you open "Add a game"), to your game servers (Steam and Minecraft query, for the in-game server name and player count) and to the
 webhooks and mail server you set up.
 
 **Is it free?** Yes, under the AGPL-3.0.
@@ -337,6 +358,7 @@ webhooks and mail server you set up.
 | Command | What it does |
 |---|---|
 | `hatchtower update` | Install the newest version (`--check` only checks) |
+| `hatchtower rollback` | Back to the version before the last update |
 | `hatchtower selftest` | Check the connection to panel and Wings |
 | `hatchtower support` | Write a support report (addresses replaced, `--full` keeps them) |
 | `hatchtower version` | Show the installed version |
@@ -349,7 +371,7 @@ webhooks and mail server you set up.
 | `/etc/hatchtower/hatchtower.env` | Internal keys – **never share** |
 | `/var/lib/hatchtower/hatchtower.db` | Database |
 | `/var/backups/hatchtower/` | Database backups |
-| `/var/lib/hatchtower-update/` | Status and log of updates started in the web interface |
+| `/var/lib/hatchtower-update/` | Status and log of updates started in the web interface, what a rollback needs |
 
 </details>
 

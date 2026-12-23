@@ -3,106 +3,61 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
-## 0.43.2-pre.7 – 2026-12-23
+## 0.44.0 – 2026-12-23
 
-Fixes from setting up a fresh Pelican from scratch.
+Includes everything from 0.43.2-pre.1 to 0.43.2-pre.7. Database migration 43 runs on its own.
 
-- **Create server**
-  - A panel without any egg no longer shows an empty page but leads to "Add a game"; "Add a game" is also always
-    next to "Expert mode"
-  - New card "Custom size" next to small/medium/large: RAM and disk in GB and CPU cores typed in directly, checked
-    against the free room of the node
-  - "Create ports" on a node without ports uses the node's own IP instead of 0.0.0.0 (for a host name: 0.0.0.0
-    with the name as alias), so players see a real address
-  - Port variables of an egg (e.g. `QUERY_PORT`) use the extra ports the game needs anyway (game port + 1), also
-    without a default; Enshrouded no longer asks for a port it already has. Ports that exist already are skipped
-    when creating, instead of a panel error on a second click
-- **Setup wizard**
-  - The admin key check works while Hatchtower is still read-only (the mode is chosen only afterwards); before, the
-    key was never stored and a read-only error page appeared
-  - Expired entries (30 minutes or a restart) lead back to the first step with a note instead of continuing with
-    Pterodactyl defaults
-  - Client key howto: names the panel being connected, explains why an application key can't replace the client
-    key, marks the separate user as recommended; for Pelican the way to the API keys (user name at the bottom left
-    → Profile → API Keys) and that root admin can only be set on the command line
-- The read-only page says where an owner changes the mode
-
-## 0.43.2-pre.6 – 2026-12-22
-
-- **Add a game from your own egg file:** under "Add a game" → "Own egg file", owners upload a JSON or YAML egg from
-  their computer. Before anything goes to the panel, Hatchtower checks that it is an egg and shows name, author,
-  images, variables and the install script (YAML eggs in full), with a warning that the file doesn't come from the
-  checked collection and a confirmation. Works with Pelican (JSON and YAML) and Calagopus (JSON); for Pterodactyl
-  the page shows the way to the panel's own import
-
-## 0.43.2-pre.5 – 2026-12-22
-
-- **Add a game:** a searchable list of more than 250 ready-made eggs from the free pelican-eggs collections
-  (Steam games, other games, Minecraft; MIT licence), read live from GitHub – new games of the collections show up
-  on their own (within 12 hours, or with "Reload list"). The preview shows name, author, description and source
-  - Pelican and Calagopus: "Add" imports the egg into the panel and goes straight on to creating a server
-    (Pelican: admin key with Eggs "Read & Write"; Calagopus: `eggs.create`, `nests.read`)
-  - Pterodactyl has no API for this: Hatchtower offers the egg file and the steps for the panel's import
-- Key howtos: where the IP limit goes (Pelican application and admin keys), and that Pterodactyl application keys
-  can't be limited to an IP; the address of this server is shown from the first step on
-- Small fixes: the admin key check table no longer breaks words on phones; the "?" after the egg help stays on its
-  line; "already exists" answers of the panel are explained as such
-
-## 0.43.2-pre.4 – 2026-12-22
-
-- Setup wizard: asks whether you also want to create servers. The application key can now serve as admin key too
-  if it was given write rights in the panel (one key less), and "Read and control" is preselected once an admin key
-  is stored
-- Glossary: a "?" next to egg, node, port, Docker image, Wings, API key and more explains the word in one or two
-  sentences; all terms on the new page "Terms" (footer)
-- Server page: the simple view shows the player count under "Join"; in the full view the technical details of the
-  player detection are folded away
-- File manager: well-known settings files (server.properties, serverconfig.txt, server.cfg, Enshrouded, Palworld,
-  Valheim lists and more) are marked with what they are for, with a note on top of the folder
-- Errors from the panel and Wings start with a plain sentence (key no longer accepted, IP not allowed, missing
-  rights, server busy or installing, too many requests, panel error) and translate the usual validation messages;
-  the technical part stays in brackets
-
-## 0.43.2-pre.3 – 2026-12-22
-
-Database migration 43 runs on its own.
-
-**Creating servers, guided**
-- New guided "Create server" for every egg: pick the game from tiles (eggs of one game such as the Minecraft
-  variants are grouped, with a recommendation), give it a name, choose small/medium/large with RAM, disk and CPU in
-  GB and – for well-known games – a rough player count. Node, ports, Docker image and startup variables are filled
-  in automatically; everything stays changeable under "Advanced". The previous form is kept as expert mode
-- The validation rules of the egg decide the kind of field (switch, choice, number, text) and are checked in
-  Hatchtower with clear messages; the form keeps everything entered and marks the field instead of starting over
-- Password, server name, version, player slots and world come first with plain-language help; the server name is
-  used as the in-game name, required admin passwords are generated, port variables get free ports of the server
-- Checks before creating: admin key, read-write mode, free ports (with a button to create the missing ones) and
-  free RAM/disk on the node; the node with the most room is chosen
-- Minecraft: the Java image matches the game version, the EULA is asked for while creating and accepted once the
+**Creating servers, guided** (optional, with an admin key)
+- Pick the game from tiles (eggs of one game such as the Minecraft variants are grouped, with a recommendation),
+  give it a name and choose small/medium/large – with RAM, disk and CPU in GB and, for well-known games, a rough
+  player count – or a custom size. Node, ports, Docker image and startup variables are filled in from what the egg
+  says; everything stays changeable under "Advanced", and the previous form is kept as expert mode
+- The egg's validation rules decide the kind of field and are checked with clear messages; the form keeps
+  everything entered. Password, server name, version, player slots and world come first with plain-language help;
+  the server name becomes the in-game name, required admin passwords are generated, port variables get the
+  server's ports (a query port uses the game port + 1 the game needs anyway)
+- Checks before creating: admin key, mode, free ports – with a button that creates missing ones on the node's IP –
+  and free RAM/disk on the node; the node with the most room is chosen
+- Minecraft: the Java image matches the game version; the EULA is asked for while creating and accepted once the
   panel has installed the server, then the server starts
 - After creating, the server page shows "Installing …" (starting is blocked) or "Installation failed", how to
-  connect (address, ports and protocol to forward in the router) and the next steps
-- The console shows hints for well-known start problems: EULA not accepted (with a button), wrong Java version,
-  port in use, out of memory, disk full, SteamCMD download failed
-- Owners get a "First steps" checklist on the overview; an empty overview leads to creating the first server
+  connect (address, ports and protocol for the router) and the next steps
+- Console hints for well-known start problems: EULA not accepted (with a button), wrong Java version, port in use,
+  out of memory, disk full, SteamCMD download failed
+
+**Add a game**
+- A searchable list of more than 250 ready-made eggs from the pelican-eggs collections (MIT), read live from GitHub
+  – new games show up on their own. Pelican and Calagopus import the egg and go straight on to creating a server;
+  Pterodactyl, which has no import API, gets the egg file and the steps for its admin area
+- Own egg files (JSON or YAML) can be uploaded: Hatchtower checks them and shows the install script before
+  anything goes to the panel
+- A panel without any egg leads to "Add a game" instead of an empty page
+
+**Setup and connection**
+- The wizard asks whether servers should be created; the application key can serve as admin key if it has write
+  rights (one key less); "Read and control" is preselected once an admin key is stored, and the admin key check
+  also works while Hatchtower is still read-only
+- Key howtos per panel: where the IP limit goes (and that Pterodactyl application keys have none), why an
+  application key can't replace the client key, the way to the API keys and root admin in Pelican
+- Expired wizard entries (30 minutes or a restart) lead back to the first step with a note
+
+**Help for beginners**
+- A "?" next to technical words and the new page "Terms"; a "First steps" checklist for owners on the overview
+- Panel and Wings errors start with a plain sentence (key no longer accepted, IP not allowed, missing rights,
+  busy or installing, too many requests, panel error) and translate the usual validation messages
+- The simple view shows the player count under "Join"; the full view folds away the technical details of the
+  player detection. The file manager marks well-known settings files (server.properties, server.cfg, Enshrouded,
+  Palworld, Valheim and more) with what they are for
 
 **Updates**
-- Roll back to the previous version under System → Updates or with `hatchtower rollback`. Updates now keep the
-  previous program next to the new one; if the update changed the database, the backup from before the update is
-  restored (the page says so first), otherwise the database stays. Available after the next update
+- Back to the previous version under System → Updates or with `hatchtower rollback`: updates keep the previous
+  program; if the update changed the database, the backup from before the update is restored (the page says so
+  first), and if the previous version does not start, everything goes back
 
-## 0.43.2-pre.2 – 2026-12-02
-
-- End-to-end browser tests (Playwright) for sign-in, overview, console, power, files, the simple view and the admin
-  pages; they run in CI against a stand-in panel and can be pointed at a real installation
-- Code structure: the routes of `main.py` are split into modules by area and `app.js` into `static/js/` – no
-  change in behaviour
-
-## 0.43.2-pre.1 – 2026-11-23
-
-- Password reset and e-mail confirmation links are now checked and used up in one atomic step, so two simultaneous
-  requests can no longer both use the same link (invitations already worked this way)
-- Updated `opentelemetry-api` to 1.45.2
+**Also**
+- Password reset and e-mail confirmation links are checked and used up in one atomic step
+- End-to-end browser tests (Playwright) in CI; the code is split by area – no change in behaviour
+- Pelican tested with Panel and Wings 1.0.0; updated `opentelemetry-api` to 1.45.2
 
 ## 0.43.1 – 2026-11-22
 

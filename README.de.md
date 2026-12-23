@@ -20,7 +20,7 @@ es über dessen API – dein Panel läuft weiter wie bisher.
 und getestet.
 
 ![Pterodactyl](https://img.shields.io/badge/Pterodactyl-1.15-5f545a)
-![Pelican](https://img.shields.io/badge/Pelican-1.0.0--rc.1-5f545a)
+![Pelican](https://img.shields.io/badge/Pelican-1.0-5f545a)
 ![Calagopus](https://img.shields.io/badge/Calagopus-1.2-5f545a)
 ![Sprachen](https://img.shields.io/badge/Sprachen-DE%20%7C%20EN-5f545a)
 ![Lizenz](https://img.shields.io/badge/Lizenz-AGPL--3.0-5f545a)
@@ -88,7 +88,13 @@ deshalb Hatchtower: eine kleine, sichere Haustür, hinter der das Panel im Heimn
 - **Support-Bericht** ohne Keys und Passwörter, um Hilfe zu bekommen
 - **Spenden-Knopf** und Unterstützerliste (optional, z. B. mit PayPal), um Serverkosten mit Freunden zu teilen
 - **Als App nutzbar** auf Handy und Tablet (zum Home-Bildschirm hinzufügen)
-- **Server-Administration** (optional): Server anlegen, Ressourcen, Ports und Startparameter ändern
+- **Server anlegen, geführt** (optional, mit Admin-Key): Spiel, Name und Größe wählen – Node, Ports, Docker-Image
+  und Startvariablen füllt Hatchtower aus dem Egg; Prüfung vor dem Anlegen, Installationsfortschritt, danach „So
+  verbindest du dich“. Ressourcen, Ports und Startparameter später ändern; das volle Formular gibt es als Expertenmodus
+- **Spiel hinzufügen**: über 250 fertige Eggs aus den pelican-eggs-Sammlungen oder eine eigene Egg-Datei
+  (Pelican und Calagopus übernehmen sie direkt, bei Pterodactyl gibt es die Datei und die Schritte dazu)
+- **Hilfe für Einsteiger**: ein „?“ neben Fachwörtern, eine Checkliste „Erste Schritte“, verständliche
+  Fehlermeldungen und Hinweise bei typischen Startproblemen (EULA, Java-Version, Port belegt, RAM, Speicher)
 - **Read-Only-Modus**, eigener Name und Logo, dunkles und helles Farbschema, Deutsch und Englisch
 
 ## 3. Screenshots
@@ -143,7 +149,7 @@ Alle Screenshots zeigen ein Test-Panel mit erfundenen Servern und Benutzern.
   1 CPU-Kern, 512 MB RAM, 2 GB Speicher
 - **Netzwerk** von diesem Rechner zum Panel und zu **Wings** auf jedem Node (meist Port `8080`;
   bei Calagopus mit Wings-Proxy reicht das Panel)
-- **Root-Zugang** für die Installation und Internetzugang zu GitHub für Installation und Updates
+- **Root-Zugang** für die Installation und Internetzugang zu GitHub für Installation, Updates und „Spiel hinzufügen“
 
 ## 5. Installation
 
@@ -194,13 +200,16 @@ Am Ende zeigt das Skript die **Adresse** (`http://<ip>:8000/setup`) und einen **
 Die Adresse aus dem Skript öffnen. Ein Assistent führt durch:
 
 1. **Owner-Konto** – Einrichtungscode, Benutzername und Passwort (mind. 15 Zeichen)
-2. **Panel** – Typ, Adresse und API-Key(s); der Assistent zeigt, wo du sie findest
+2. **Panel** – Typ, Adresse und API-Key(s); der Assistent zeigt Schritt für Schritt, wo du sie im jeweiligen Panel findest
 3. **Wings** – Nodes werden selbst gefunden und geprüft
 4. **Prüfen und speichern** – alles wird getestet, ohne etwas am Panel zu ändern
-5. **Optionen** – Modus, Adresse für Spieler, Zeitzone, Standardansicht
+5. **Server-Administration** (optional) – fragt, ob du auch Server anlegen willst; dann den Admin-Key hinterlegen
+6. **Optionen** – Modus, Adresse für Spieler, Zeitzone, Standardansicht
+7. **Rechtliches** (optional) – Vorlagen für Impressum und Datenschutzerklärung
 
-> **Hinweis:** Hatchtower startet im **Read-Only-Modus**. Unter **System → Panel → Modus** auf
-> **„Lesen und steuern“** umstellen, wenn alles passt.
+> **Modus:** „Nur lesen“ ändert nichts im Panel – gut zum Ausprobieren. „Lesen und steuern“ braucht es für
+> Start/Stopp, Dateien und das Anlegen von Servern; mit Admin-Key ist es vorausgewählt. Jederzeit änderbar unter
+> **System → Panel → Modus**.
 
 <img src="docs/screenshots/connection-wizard.png" alt="Der Assistent erklärt, wie man den API-Key bekommt" width="80%">
 
@@ -208,10 +217,14 @@ Die Adresse aus dem Skript öffnen. Ein Assistent führt durch:
 
 **Pterodactyl und Pelican brauchen zwei Keys:**
 
-1. **Application-API-Key** (Admin-Bereich → Application API / API Keys) mit **allen Rechten auf „Read“**.
-2. **Client-API-Key** eines **eigenen Panel-Benutzers** (z. B. `hatchtower-service`) – Administrator oder
-   Subuser ausgewählter Server. Im Konto dieses Benutzers unter API Credentials / API Keys anlegen und
-   **Allowed IPs** auf deinen Hatchtower-Rechner setzen.
+1. **Application-API-Key** (Admin-Bereich → Application API / API Keys) mit **allen Rechten auf „Read“**. Pelican
+   kann ihn auf eine IP begrenzen (**Allowed IPs**), Pterodactyl nicht.
+2. **Client-API-Key** – Status, Konsole, Dateien und Start/Stopp gibt es nur über die Client-API, ein
+   Application-Key kann ihn deshalb nicht ersetzen, egal mit welchen Rechten. Empfohlen: ein **eigener
+   Panel-Benutzer** (z. B. `hatchtower-service`) als Administrator oder Subuser ausgewählter Server; der Key deines
+   eigenen Admin-Kontos geht auch. Pterodactyl: Konto-Symbol → API Credentials. Pelican: unten links auf den
+   Benutzernamen → Profile → API Keys; zum Root Admin macht Pelican einen Benutzer nur auf der Kommandozeile
+   (`php artisan p:user:make --admin` in `/var/www/pelican`). **Allowed IPs** auf deinen Hatchtower-Rechner setzen.
 
 **Calagopus braucht einen Key** von einem eigenen Admin-Benutzer: Admin – Nodes und Server lesen; Server – alles
 außer `sftp` und `query-raw`; **Allowed IPs** setzen.
@@ -219,9 +232,11 @@ außer `sftp` und `query-raw`; **Allowed IPs** setzen.
 > **Wichtig:** Ein Client-Key darf alles, was sein Benutzer darf. Deshalb: eigener Benutzer, Allowed IPs und
 > Zwei-Faktor-Anmeldung.
 
-**Optionaler Admin-Key für die Server-Administration:** Mit einem zusätzlichen Key mit Schreibrechten
-(Pterodactyl/Pelican: Servers und Allocations auf „Read & Write“) können Owner in Hatchtower Server anlegen und
-Ressourcen, Ports und Startparameter ändern. Ohne ihn bleiben diese Funktionen gesperrt; hinterlegen oder entfernen
+**Optionaler Admin-Key für die Server-Administration:** Mit einem Key mit Schreibrechten (Pterodactyl/Pelican:
+Servers und Allocations auf „Read & Write“, der Rest auf „Read“) können Owner in Hatchtower Server anlegen und
+Ressourcen, Ports und Startparameter ändern. Hat der Application-Key diese Rechte schon, kann er auch als Admin-Key
+dienen – ein Key weniger. Für **Spiel hinzufügen** braucht Pelican zusätzlich Eggs auf „Read & Write“, Calagopus
+`eggs.create` und `nests.read`. Ohne Admin-Key bleiben diese Funktionen gesperrt; hinterlegen oder entfernen
 jederzeit unter **System → Panel**.
 
 Die Keys werden verschlüsselt gespeichert und nie wieder angezeigt. Ändern unter **System → Panel**.
@@ -274,6 +289,8 @@ hatchtower update
 ```
 
 Vorher wird die Datenbank gesichert; startet die neue Version nicht, geht Hatchtower automatisch zurück.
+**Zurück zur vorherigen Version** jederzeit unter **System → Updates** oder mit `hatchtower rollback` – hat das Update
+die Datenbank umgebaut, kommt die Sicherung von vor dem Update zurück (die Seite sagt das vorher).
 Vorab-Versionen gibt es nur, wenn unter **System → Updates** **Vorab-Versionen erhalten** eingeschaltet ist.
 Was sich geändert hat, steht unter [Releases](https://github.com/skaot1910/hatchtower/releases).
 
@@ -299,6 +316,8 @@ Danach die Hatchtower-API-Keys im Panel löschen. Backups auf dem Backup-Laufwer
 |---|---|
 | Seite öffnet sich nicht | Adresse/Port prüfen, `systemctl status hatchtower`, `--allow`-Liste |
 | Einrichtungscode abgelaufen | `hatchtower setup-token` |
+| Beim Anlegen steht kein Spiel zur Auswahl | Im Panel gibt es noch kein Egg – **Spiel hinzufügen** auf derselben Seite |
+| Nach einem Update geht etwas nicht | **System → Updates → Zurück zur vorherigen Version** oder `hatchtower rollback` |
 | API-Key abgelehnt (401/403) | Richtiger Key im richtigen Feld? Hatchtower-IP bei **Allowed IPs**? Reparieren unter **System → Panel** |
 | Konsole, Dateien oder Backups gehen nicht | Hatchtower erreicht **Wings** nicht (Port `8080`) – Firewalls prüfen |
 | Start/Stopp-Knöpfe fehlen | Read-Only-Modus oder fehlendes Recht |
@@ -325,14 +344,16 @@ Server, erzwungener Read-Only-Modus, verschlüsselte Ablage der Keys.
 
 **Brauchen meine Freunde ein Panel-Konto?** Nein, nur ein Hatchtower-Konto per Einladungslink.
 
-**Ersetzt es mein Panel?** Nein. Server, Eggs und Nodes verwaltest du weiter im Panel.
+**Ersetzt es mein Panel?** Nein. Nodes und die Einstellungen des Panels bleiben im Panel. Mit Admin-Key kannst du
+aus Hatchtower Server anlegen und Spiele (Eggs) hinzufügen – angelegt werden sie im Panel.
 
 **Zeigt es die Spielerzahl?** Ja, im Reiter *Spieler* – genau, wo das Spiel auf eine Query antwortet (Steam,
 Minecraft) oder Beitritte in die Konsole schreibt, sonst als Schätzung aus dem Netzwerk-Traffic. Die Quelle steht
 immer dabei.
 
 **Sendet Hatchtower Daten nach Hause?** Nein, es gibt keine Telemetrie. Hatchtower verbindet sich nur mit deinem Panel
-und Wings, mit GitHub (zweimal am Tag, um nach Updates zu sehen), mit deinen Gameservern (Steam- und Minecraft-Query,
+und Wings, mit GitHub (zweimal am Tag, um nach Updates zu sehen, und für die Egg-Liste, wenn du „Spiel hinzufügen“
+öffnest), mit deinen Gameservern (Steam- und Minecraft-Query,
 für Ingame-Servernamen und Spielerzahl) und mit den Webhooks und dem Mailserver, die du einrichtest.
 
 **Ist es kostenlos?** Ja, unter der AGPL-3.0.
@@ -343,6 +364,7 @@ für Ingame-Servernamen und Spielerzahl) und mit den Webhooks und dem Mailserver
 | Befehl | Was er tut |
 |---|---|
 | `hatchtower update` | Neueste Version installieren (`--check` prüft nur) |
+| `hatchtower rollback` | Zurück zur Version vor dem letzten Update |
 | `hatchtower selftest` | Verbindung zu Panel und Wings prüfen |
 | `hatchtower support` | Support-Bericht schreiben (Adressen ersetzt, `--full` behält sie) |
 | `hatchtower version` | Installierte Version anzeigen |
@@ -355,7 +377,7 @@ für Ingame-Servernamen und Spielerzahl) und mit den Webhooks und dem Mailserver
 | `/etc/hatchtower/hatchtower.env` | Interne Schlüssel – **nie weitergeben** |
 | `/var/lib/hatchtower/hatchtower.db` | Datenbank |
 | `/var/backups/hatchtower/` | Datenbank-Sicherungen |
-| `/var/lib/hatchtower-update/` | Status und Protokoll von Updates aus der Weboberfläche |
+| `/var/lib/hatchtower-update/` | Status und Protokoll von Updates aus der Weboberfläche, was ein Rollback braucht |
 
 </details>
 
