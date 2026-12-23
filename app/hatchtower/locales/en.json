@@ -3019,7 +3019,8 @@
   "Speicher in GB": "Disk in GB",
   "GB RAM": "GB RAM",
   "GB Speicher": "GB disk",
-  "CPU-Kern(e)": "CPU core(s)"
+  "CPU-Kern(e)": "CPU core(s)",
+  "Diese Ports gibt es im Panel schon.": "These ports already exist in the panel."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",

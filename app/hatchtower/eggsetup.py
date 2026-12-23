@@ -488,7 +488,7 @@ def plan_ports(free: list[dict], game: Game | None, fields: list[Field]) -> dict
         plan["missing"] = [wanted or 25565] + [(wanted or 25565) + o for o in offsets]
         base = wanted or 25565
         for f in variables:
-            if not _same_as_main(f, wanted):
+            if not _same_as_main(f, wanted) and _default_port(f) not in plan["missing"]:
                 base += 1
                 plan["missing"].append(_default_port(f) or base)
         return plan
@@ -509,6 +509,12 @@ def plan_ports(free: list[dict], game: Game | None, fields: list[Field]) -> dict
             plan["env"][f.env] = primary["port"]
             continue
         default = _default_port(f)
+        planned = next((p for p in plan["additional"] if p["port"] == default), None)
+        if planned is not None:                  # e.g. the query port is the game port + 1 planned above
+            plan["env"][f.env] = planned["port"]
+            continue
+        if default in plan["missing"]:           # already asked to create it for the offset
+            continue
         a = ports.get(default) if default else None
         if a is None or a["id"] in taken:
             a = next((ports[p] for p in sorted(ports, key=lambda p: (p < primary["port"], abs(p - primary["port"])))

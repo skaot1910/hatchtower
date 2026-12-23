@@ -100,3 +100,14 @@ def test_eula_aus_feature_oder_minecraft():
     assert e.needs_eula({"name": "Paper", "features": []}, e.find_game("Paper", "Minecraft"), [])
     assert e.needs_eula({"name": "Something", "features": ["eula"]}, None, [])
     assert not e.needs_eula({"name": "Terraria", "features": []}, e.find_game("Terraria"), [])
+
+
+def test_query_variable_nutzt_den_eingeplanten_port():
+    """Enshrouded: query = game port + 1 and a query variable with the same default – one port, not two."""
+    free = [{"id": str(p), "ip": "10.0.0.1", "alias": "", "port": p} for p in (15636, 15637)]
+    fields = e.fields_for([var("QUERY_PORT", "required|integer", "15637")])
+    plan = e.plan_ports(free, e.find_game("Enshrouded"), fields)
+    assert plan["missing"] == [] and plan["env"] == {"QUERY_PORT": 15637}
+    assert [a["port"] for a in plan["additional"]] == [15637]
+    plan = e.plan_ports([], e.find_game("Enshrouded"), fields)
+    assert plan["missing"] == [15636, 15637]

@@ -1040,6 +1040,12 @@ async def admin_ports_create(request: Request, node: str = Form(""), ip: str = F
             raise ValueError(i18n.t("Alias: nur Hostname oder IP."))
         if not any(n["id"] == node for n in await client().admin_nodes()):
             raise ValueError(i18n.t("Diesen Node gibt es im Panel nicht."))
+        # ports that exist already (e.g. a second click) are left out: the panel would fail on them
+        client().forget_admin_cache(f"allocs:{node}")
+        existing = {a["port"] for a in await client().node_allocations(node) if a["ip"] == address}
+        port_list = [p for p in port_list if "-" in p or int(p) not in existing]
+        if not port_list:
+            return back(done or target, "Diese Ports gibt es im Panel schon.")
     except AdminKeyMissing:
         return back(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except ValueError as exc:

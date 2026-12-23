@@ -169,3 +169,9 @@ def test_eigene_groesse_in_gb(world):
     assert (body["limits"]["memory"], body["limits"]["disk"], body["limits"]["cpu"]) == (3584, 25600, 150)
     r = post(world, world.ids["olga"], "/admin/servers/new", {**GUIDED, "size": "eigene", "custom_ram": "viel"})
     assert r.status_code == 422 and "nur Zahlen" in r.text
+
+
+def test_vorhandene_ports_werden_nicht_noch_einmal_angelegt(world):
+    r = post(world, world.ids["olga"], "/admin/ports", {"node": "1", "ip": "10.0.0.1", "ports": "25570",
+                                                        "next": "/admin/servers/new?egg=5&node=1"})
+    assert "gibt es im Panel schon" in unquote(r.headers["location"]) and world.ptero.writes == []
