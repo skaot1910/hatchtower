@@ -3008,7 +3008,9 @@
   "Deine Angaben im Assistenten sind verfallen (nach 30 Minuten ohne Eingabe oder einem Neustart von Hatchtower). Bitte trag sie noch einmal ein.": "Your entries in the wizard have expired (after 30 minutes without input or a restart of Hatchtower). Please enter them again.",
   "Hatchtower ist im Modus „Nur lesen“.": "Hatchtower is in “Read only” mode.",
   "Modus „Nur lesen“": "“Read only” mode",
-  "Hatchtower ist im Modus „Nur lesen“ und ändert nichts in {panel}. Ein Owner kann das unter System → Panel → Modus auf „Lesen und steuern“ umstellen.": "Hatchtower is in “Read only” mode and changes nothing in {panel}. An owner can switch it to “Read and control” under System → Panel → Mode."
+  "Hatchtower ist im Modus „Nur lesen“ und ändert nichts in {panel}. Ein Owner kann das unter System → Panel → Modus auf „Lesen und steuern“ umstellen.": "Hatchtower is in “Read only” mode and changes nothing in {panel}. An owner can switch it to “Read and control” under System → Panel → Mode.",
+  "Noch kein Spiel im Panel": "No game in the panel yet",
+  "In {panel} ist noch kein Spiel (Egg) eingerichtet. Füge zuerst eines hinzu – über 250 Spiele stehen fertig bereit, z. B. Minecraft, Valheim, Enshrouded oder Palworld.": "No game (egg) is set up in {panel} yet. Add one first – more than 250 games are ready, e.g. Minecraft, Valheim, Enshrouded or Palworld."
  },
  "browser": {
   "1 Eintrag ausgewählt": "1 item selected",

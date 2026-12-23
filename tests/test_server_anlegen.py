@@ -130,3 +130,12 @@ def test_begriffe_und_fragezeichen(world):
     owner = world.client(world.ids["olga"])
     assert 'id="egg"' in owner.get("/glossar").text
     assert 'class="glossary"' in owner.get("/admin/servers/new?egg=5").text
+
+
+def test_ohne_eggs_fuehrt_die_seite_zu_spiel_hinzufuegen(world, monkeypatch):
+    """A fresh panel has no egg at all: the page must not end up empty but lead to "Add a game"."""
+    async def no_eggs():
+        return []
+    monkeypatch.setattr(world.ptero, "admin_eggs", no_eggs)
+    page = world.client(world.ids["olga"]).get("/admin/servers/new").text
+    assert "Noch kein Spiel im Panel" in page and 'href="/admin/eggs"' in page

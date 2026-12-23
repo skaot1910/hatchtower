@@ -39,7 +39,10 @@
     <h1>{{ _("Server anlegen") }}</h1>
     <p class="muted">{{ _("Spiel wählen, Namen und Größe festlegen, anlegen – Node, Ports und Technik wählt Hatchtower passend aus. Alles lässt sich unter „Erweitert“ ändern.") }}</p>
   </div>
-  <a class="btn btn-ghost btn-sm" href="/admin/servers/new?expert=1">{{ _("Expertenmodus") }}</a>
+  <div class="form-actions">
+    {% if not guided %}<a class="btn btn-ghost btn-sm" href="/admin/eggs">{{ _("Spiel hinzufügen") }}</a>{% endif %}
+    <a class="btn btn-ghost btn-sm" href="/admin/servers/new?expert=1">{{ _("Expertenmodus") }}</a>
+  </div>
 </div>
 
 {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
@@ -64,6 +67,13 @@
 {% endfor %}
 
 {% if not guided %}
+{% if not tiles and not reason and not error %}
+<section class="card empty-games">
+  <h2 class="card-h">{{ _("Noch kein Spiel im Panel") }}</h2>
+  <p>{{ _("In {panel} ist noch kein Spiel (Egg) eingerichtet. Füge zuerst eines hinzu – über 250 Spiele stehen fertig bereit, z. B. Minecraft, Valheim, Enshrouded oder Palworld.") }}</p>
+  <a class="btn btn-primary" href="/admin/eggs">{{ _("Spiel hinzufügen") }}</a>
+</section>
+{% endif %}
 {% if tiles %}
 <section class="card">
   <h2 class="card-h">{{ _("1. Spiel wählen") }}</h2>
