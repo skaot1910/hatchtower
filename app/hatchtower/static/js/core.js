@@ -44,6 +44,12 @@
     setTimeout(function () { el.remove(); }, ok ? 4000 : 7000);
   }
 
+  // Session over: sign in and come back to this page
+  function toLogin() {
+    var here = location.pathname + location.search;
+    location.href = "/login" + (here === "/" ? "" : "?next=" + encodeURIComponent(here));
+  }
+
   function postJson(url, body) {
     return fetch(url, {
       method: "POST",
@@ -51,7 +57,7 @@
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken(), Accept: "application/json" },
       body: JSON.stringify(body),
     }).then(function (r) {
-      if (r.status === 401) { window.location = "/login"; throw new Error("login"); }
+      if (r.status === 401) { toLogin(); throw new Error("login"); }
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (!r.ok) throw new Error(data.error || tr("Fehler {code}", { code: r.status }));
         return data;
@@ -91,6 +97,7 @@
     paintBars: paintBars,
     toast: toast,
     postJson: postJson,
+    toLogin: toLogin,
     fmtBytes: fmtBytes,
     fmtClock: fmtClock,
     fmtDay: fmtDay,

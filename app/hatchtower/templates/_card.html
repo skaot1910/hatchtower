@@ -31,12 +31,13 @@
 <div class="metric metric-disk"><div class="kv"><span>{{ _("Speicher") }}</span><span data-f="disk_text">{{ s.disk_text }}</span></div><div class="bar"><div data-pct="{{ s.disk_pct }}" data-f="disk_pct"></div></div></div>
 {% endmacro %}
 
-{% macro power(s, with_kill=False) %}
+{# preview: the buttons this user would see, without function #}
+{% macro power(s, with_kill=False, preview=False) %}{% set off = " disabled" if preview else "" %}
 {% if s.can_start or s.can_stop or s.can_restart or (with_kill and s.can_kill) %}
 <div class="power" data-power-for="{{ s.identifier }}" data-name="{{ s.name }}" data-state="{{ s.state }}">
-  {% if s.can_start %}<button type="button" class="pbtn pbtn-start" data-power="start" title="{{ _("Starten") }}">{{ ic.icon("play") }}<span>{{ _("Start") }}</span></button>{% endif %}
-  {% if s.can_restart %}<button type="button" class="pbtn" data-power="restart" title="{{ _("Neu starten") }}">{{ ic.icon("restart") }}<span>{{ _("Neustart") }}</span></button>{% endif %}
-  {% if s.can_stop %}<button type="button" class="pbtn pbtn-stop" data-power="stop" title="{{ _("Stoppen") }}">{{ ic.icon("stop") }}<span>{{ _("Stopp") }}</span></button>{% endif %}
+  {% if s.can_start %}<button type="button" class="pbtn pbtn-start"{{ off }} data-power="start" title="{{ _("Starten") }}">{{ ic.icon("play") }}<span>{{ _("Start") }}</span></button>{% endif %}
+  {% if s.can_restart %}<button type="button" class="pbtn"{{ off }} data-power="restart" title="{{ _("Neu starten") }}">{{ ic.icon("restart") }}<span>{{ _("Neustart") }}</span></button>{% endif %}
+  {% if s.can_stop %}<button type="button" class="pbtn pbtn-stop"{{ off }} data-power="stop" title="{{ _("Stoppen") }}">{{ ic.icon("stop") }}<span>{{ _("Stopp") }}</span></button>{% endif %}
   {% if with_kill and s.can_kill %}<button type="button" class="pbtn pbtn-kill" data-power="kill" title="{{ _("Prozess hart beenden") }}">{{ ic.icon("kill") }}<span>{{ _("Kill") }}</span></button>{% endif %}
 </div>
 {% endif %}
@@ -48,12 +49,15 @@
 <div class="kv kv-time"><span data-f="time_label">{{ s.time_label }}</span><span data-f="time_value">{{ s.time_value }}</span></div>
 {% endmacro %}
 
+{# Copies the .copyable value next to it (layout.js) #}
+{% macro copy_button(label) %}<button type="button" class="copy-btn" data-copy-button title="{{ label }}" aria-label="{{ label }}">{{ ic.icon("copy") }}</button>{% endmacro %}
+
 {# Was man zum Beitreten braucht: Adresse und Passwort #}
 {% macro join_facts(s) %}
-<div class="kv kv-address"><span>{{ _("Adresse") }}</span><span class="mono copyable" data-copy="{{ s.address }}" data-f="address">{{ s.address }}</span></div>
+<div class="kv kv-address"><span>{{ _("Adresse") }}</span><span class="copy-value"><span class="mono copyable" data-copy="{{ s.address }}" data-f="address">{{ s.address }}</span>{% if s.address != "–" %}{{ copy_button(_("Adresse kopieren")) }}{% endif %}</span></div>
 {% if s.show_password_row %}
 <div class="kv kv-password"><span>{{ _("Passwort") }}</span>
-  {% if s.password %}<span class="mono copyable accent" data-copy="{{ s.password }}">{{ s.password }}</span>
+  {% if s.password %}<span class="copy-value"><span class="mono copyable accent" data-copy="{{ s.password }}">{{ s.password }}</span>{{ copy_button(_("Passwort kopieren")) }}</span>
   {% else %}<span class="faint">{{ _("nicht gesetzt") }}</span>{% endif %}
 </div>
 {% endif %}

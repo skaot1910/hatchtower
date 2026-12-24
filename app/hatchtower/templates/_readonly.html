@@ -1,0 +1,2 @@
+{# Read-only mode, where it shows: without the start and stop buttons people look for a missing right #}
+{% if settings.read_only %}<p class="hint" role="note"><strong>{{ _("Nur lesen:") }}</strong> {{ _("Starten, Stoppen und Ändern ist für alle ausgeschaltet.") }} {% if nav_user.is_owner %}<a href="/admin/connection#modus">{{ _("Modus ändern") }}</a>{% else %}{{ _("Ein Owner kann das umstellen.") }}{% endif %}</p>{% endif %}

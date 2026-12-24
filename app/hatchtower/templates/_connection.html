@@ -205,14 +205,14 @@
   <input type="hidden" name="next" value="{{ next }}">
   <fieldset class="mode-choice">
     <legend>{{ _("Modus") }}</legend>
-    <label class="mode-option">
-      {% set rw = c.mode == 'read-write' or (full and settings.admin_key) %}
-      <input type="radio" name="mode" value="read-only" {% if not rw %}checked{% endif %}>
-      <span><strong>{{ _("Nur lesen") }}</strong><span class="faint small">{{ _("Übersicht, Konsole mitlesen, Dateien ansehen und herunterladen. Hatchtower verändert nichts in {panel}. Gut zum Ausprobieren.") }}</span></span>
-    </label>
+    {% set rw = c.mode == 'read-write' or (full and c.first_options) %}
     <label class="mode-option">
       <input type="radio" name="mode" value="read-write" {% if rw %}checked{% endif %}>
-      <span><strong>{{ _("Lesen und steuern") }}</strong><span class="faint small">{{ _("Zusätzlich Start, Stop, Restart, Konsolenbefehle, Dateien ändern und Automationen, jeweils nur mit dem passenden Recht.") }}</span></span>
+      <span><strong>{{ _("Lesen und steuern") }}{% if full %} <span class="tag tag-good">{{ _("Empfohlen") }}</span>{% endif %}</strong><span class="faint small">{{ _("Zusätzlich Start, Stop, Restart, Konsolenbefehle, Dateien ändern und Automationen, jeweils nur mit dem passenden Recht.") }}</span></span>
+    </label>
+    <label class="mode-option">
+      <input type="radio" name="mode" value="read-only" {% if not rw %}checked{% endif %}>
+      <span><strong>{{ _("Nur lesen") }}</strong><span class="faint small">{{ _("Übersicht, Konsole mitlesen, Dateien ansehen und herunterladen. Hatchtower verändert nichts in {panel}. Gut zum Ausprobieren.") }}</span></span>
     </label>
   </fieldset>
   {% if settings.admin_key and c.mode != 'read-write' %}<p class="faint small">{{ _("Zum Anlegen von Servern braucht Hatchtower „Lesen und steuern“.") }}</p>{% endif %}
@@ -229,12 +229,13 @@
   {% if next.startswith('/setup') %}
   <fieldset class="mode-choice">
     <legend>{{ _("Ansicht für Benutzer") }}</legend>
+    {% set simple = c.first_options or c.default_view == 'simple' %}
     <label class="mode-option">
-      <input type="radio" name="default_view" value="simple" checked>
+      <input type="radio" name="default_view" value="simple" {% if simple %}checked{% endif %}>
       <span><strong>{{ _("Einfach") }}</strong><span class="faint small">{{ _("Pro Server nur Status, Adresse, Passwort, Start und Stopp. Gut für Freunde, die einfach spielen wollen.") }}</span></span>
     </label>
     <label class="mode-option">
-      <input type="radio" name="default_view" value="full">
+      <input type="radio" name="default_view" value="full" {% if not simple %}checked{% endif %}>
       <span><strong>{{ _("Alles") }}</strong><span class="faint small">{{ _("Zusätzlich Auslastung, Diagramme, Konsolen-Archiv und Protokoll.") }}</span></span>
     </label>
     <p class="faint small">{{ _("Owner sehen alles, solange sie nichts anderes wählen. Jeder Benutzer kann in der Übersicht umschalten; später änderbar unter Community → Erscheinungsbild.") }}</p>

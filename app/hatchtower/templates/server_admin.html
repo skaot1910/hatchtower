@@ -1,15 +1,21 @@
 {% extends "base.html" %}
 {% import "_glossary.html" as gl with context %}
 {% import "_admin.html" as ad with context %}
+{% import "_card.html" as c_ %}
+{% import "_server_tabs.html" as st with context %}
 {% block title %}{{ _("Panel-Einstellungen") }} · {{ server.name }} · {{ brand.name }}{% endblock %}
 {% block content %}
 <a class="backlink" href="/servers/{{ server.identifier }}">← {{ server.name }}</a>
+{{ st.tabs(server, user, "settings") }}
 <div class="page-head">
   <div>
     <h1>{{ _("{name}: Panel-Einstellungen", name=server.name) }}</h1>
     <p class="muted">{{ _("Diese Einstellungen gelten direkt in {panel}. Ressourcen, Ports und Startparameter wirken nach dem nächsten Neustart des Servers.") }}</p>
   </div>
-  {% if server.can_manage %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/settings">{{ _("Angaben im Manager") }}</a>{% endif %}
+  <div class="head-actions" data-live="1" data-ident="{{ server.identifier }}">
+    {{ c_.power(server) }}
+    {{ st.settings_switch(server, "admin") }}
+  </div>
 </div>
 
 {{ ad.unavailable(reason, user.is_owner) }}
@@ -40,7 +46,7 @@
         <button class="btn btn-primary" type="submit">{{ _("Speichern") }}</button>
       </fieldset>
     </form>
-    <p class="faint small">{{ _("Der Name im Panel ist auch der Name in Hatchtower. Den Ingame-Servernamen und das Logo stellst du unter „Angaben im Manager“ ein.") }}</p>
+    <p class="faint small">{{ _("Der Name im Panel ist auch der Name in Hatchtower. Den Ingame-Servernamen und das Logo stellst du unter „Verwalten“ ein.") }}</p>
   </section>
 
   <section class="card" id="ressourcen">

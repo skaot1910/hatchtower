@@ -23,9 +23,9 @@ from starlette.concurrency import iterate_in_threadpool
 from . import audit, backups, db, downloads, i18n, security
 from .backups import BackupError, has, user_may
 from .ptero import PteroError
-from .main import (app, back, check_csrf, check_csrf_header, current_user, deny, get_server_or_deny, ip_of, is_https, render, require,
-    require_owner, server_names, settings, vault)
-from .routes_files import clean_path, files_back, valid_name
+from .main import (app, back, check_csrf, check_csrf_header, current_user, deny, fail, get_server_or_deny, ip_of, is_https,
+                   render, require, require_owner, server_names, settings, vault)
+from .routes_files import clean_path, files_back, files_fail, valid_name
 from .views import fmt_dt, fmt_size
 
 MAX_ITEMS = 500
@@ -92,8 +92,12 @@ def owner_direct_gaps(job_rows, names: dict) -> list[str]:
     return gaps
 
 
-def job_back(job_id: int, message: str | None = None):
-    return back(f"/admin/backups/jobs/{job_id}", message)
+def job_back(job_id: int, message: str | None = None, error: bool = False):
+    return back(f"/admin/backups/jobs/{job_id}", message, error)
+
+
+def job_fail(job_id: int, message: str):
+    return job_back(job_id, message, error=True)
 
 
 def audit_user(request: Request, user, action: str, **kw) -> None:
@@ -149,6 +153,12 @@ def backup_tabs(user) -> list[tuple[str, str]]:
     return [(href, label) for href, label, visible in BACKUP_TABS if visible(user)]
 
 
+def picked_server(ident: str) -> dict | None:
+    """Server the page was opened for (tab on the server page): shown as a way back and handed on to the next page."""
+    name = server_names().get(ident)
+    return {"identifier": ident, "name": name} if name else None
+
+
 def render_backups(request: Request, user, tab: str, **context):
     """One tab of the backups page. Running operations and results of finished ones show on every tab."""
     return render(request, "backups.html", tab=tab, page_tabs=backup_tabs(user), page_tab=tab, plain_http=not is_https(request),
@@ -201,6 +211,7 @@ async def backups_page(request: Request):
                      and (not job_filter["q"] or job_filter["q"].casefold() in x["j"]["name"].casefold())]
     return render_backups(request, user, "/admin/backups", jobs=filtered_jobs, jobs_total=len(job_list),
                           job_filter={**job_filter, "active": any(job_filter.values())}, job_servers=job_servers,
+                          from_server=picked_server(job_filter["server"]) if user.visible(job_filter["server"]) else None,
                           job_targets=job_targets, can_create=user.can_any("backups.manage"),
                           jobs_reset="/admin/backups", direct_gaps=direct_gaps(user, job_list, names),
                           owner_direct_gaps=owner_direct_gaps(jobs, names) if user.is_owner else [])
@@ -211,7 +222,11 @@ async def backups_new_page(request: Request):
     user = require_backups(request, "backups.manage")
     servers = sorted(((i, n) for i, n in server_names().items() if has(user, i, "backups.manage")),
                      key=lambda kv: kv[1].lower())
-    return render_backups(request, user, "/admin/backups/new", targets=load_targets(), servers=servers)
+    picked = request.query_params.get("server", "")
+    return render_backups(request, user, "/admin/backups/new", targets=load_targets(), servers=servers,
+                          from_server=picked_server(picked) if picked in dict(servers) else None,
+                          weekdays=[i18n.t(d) for d in backups.WEEKDAYS], keep_counts=backups.KEEP_COUNTS,
+                          keep_default=NEW_JOB_KEEP, time_default=NEW_JOB_TIME)
 
 
 @app.get("/admin/backups/stored", response_class=HTMLResponse)
@@ -243,7 +258,10 @@ async def backups_stored_page(request: Request):
         "restored": restored.get(r["id"]),
         "can_download": bool(r["file"]) and has(user, r["identifier"], "backups.download"),
         "can_verify": bool(r["file"]) and has(user, r["identifier"], "backups.run"),
-        "can_restore": bool(r["file"]) and user.can(r["identifier"], "backups.restore"),
+        # nothing of what the job looks for was on the server: a ZIP without game files is no backup
+        "empty": bool(r["file"]) and r["status"] != "ok" and r["files"] == 0,
+        "can_restore": bool(r["file"]) and not (r["status"] != "ok" and r["files"] == 0)
+        and user.can(r["identifier"], "backups.restore"),
         "can_delete": bool(r["file"]) and has(user, r["identifier"], "backups.manage"),
     } for r in run_page]
     for x in run_list:                 # Auswahlkästchen nur, wo eine Sammelaktion möglich ist
@@ -352,16 +370,16 @@ async def panel_backup_delete(request: Request, ident: str, uuid: str):
     found = await panel_backups_of(ident)
     backup = next((b for b in found if b["uuid"] == uuid), None) if isinstance(found, list) else None
     if backup is None or uuid not in missing_files():
-        return back(STORED + "#panel-backups", "Hier lassen sich nur Backups löschen, deren Datei auf dem Node fehlt.")
+        return fail(STORED + "#panel-backups", "Hier lassen sich nur Backups löschen, deren Datei auf dem Node fehlt.")
     if backup["locked"]:
-        return back(STORED + "#panel-backups", i18n.t(
+        return fail(STORED + "#panel-backups", i18n.t(
             "„{backup}“ ist im Panel gesperrt. Entsperre es dort zuerst.", backup=backup["name"] or uuid))
     label = {"backup": backup["name"] or uuid, "panel": settings.panel.name}
     try:
         await app.state.ptero.delete_backup(ident, uuid)
     except PteroError as exc:
         audit_user(request, user, "backup.panel_delete", result="error", server=ident, detail={**label, "fehler": str(exc)})
-        return back(STORED + "#panel-backups", i18n.t("Löschen in {panel} fehlgeschlagen: {grund}",
+        return fail(STORED + "#panel-backups", i18n.t("Löschen in {panel} fehlgeschlagen: {grund}",
                                                       panel=settings.panel.name, grund=exc))
     forget_missing(ident, uuid=uuid)
     _panel_cache.pop(ident, None)
@@ -380,7 +398,7 @@ async def panel_backup_download(request: Request, ident: str, uuid: str):
     backup = next((b for b in found if b["uuid"] == uuid), None) if isinstance(found, list) else None
     if backup is None:
         _panel_cache.pop(ident, None)            # maybe brand new: look again next time
-        return back(STORED, "Dieses Backup gibt es im Panel nicht (mehr).")
+        return fail(STORED, "Dieses Backup gibt es im Panel nicht (mehr).")
     client = app.state.ptero
     part = request.headers.get("range")
     try:
@@ -396,10 +414,10 @@ async def panel_backup_download(request: Request, ident: str, uuid: str):
                        detail={"backup": backup["name"], "panel": settings.panel.name, "fehler": str(exc)})
         if file_missing(exc):
             mark_missing(ident, uuid, str(exc))
-            return back(STORED + "#panel-backups", i18n.t(
+            return fail(STORED + "#panel-backups", i18n.t(
                 "Die Datei zu „{backup}“ fehlt auf dem Wings-Node – {panel} führt das Backup noch, aber die Datei ist"
                 " weg. Es ist jetzt in der Liste markiert.", backup=backup["name"] or uuid, panel=settings.panel.name))
-        return back(STORED, str(exc))
+        return fail(STORED, str(exc))
     forget_missing(ident, uuid=uuid)              # it works (again): no mark
     if not part or part.replace(" ", "").startswith("bytes=0-"):    # the stream starts at the file's beginning
         _panel_formats[uuid] = archive_format(first, client.BACKUP_FORMAT)
@@ -694,12 +712,32 @@ def may_cancel(user, ident: str, kind: str) -> bool:
 
 # -- Jobs ------------------------------------------------------------------------------------
 
-def create_job(user, name: str, target_id: int | None) -> int:
+NEW_JOB_TIME, NEW_JOB_KEEP = "04:00", 7      # suggested for a new job with a target: every night, the last seven
+
+
+def create_job(user, name: str, target_id: int | None, days: str = "", clock: str | None = None,
+               keep_count: int | None = None) -> int:
     now = db.utcnow()
     with db.connect() as con:
         return con.execute(
-            "INSERT INTO backup_jobs (name, target_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-            (name, target_id, user.id, now, now)).lastrowid
+            "INSERT INTO backup_jobs (name, target_id, weekdays, time, keep_count, created_by, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, target_id, days, clock, keep_count, user.id, now, now)).lastrowid
+
+
+def schedule_from_form(form, time_: str, problems: list[str]) -> tuple[str, str | None]:
+    """Weekdays and time of a job; what is missing or wrong is added to problems."""
+    clock = None
+    days = "".join(sorted(d for d in form.getlist("weekdays") if isinstance(d, str) and len(d) == 1 and d in "0123456"))
+    if not days:
+        problems.append("mindestens einen Wochentag")
+    try:
+        hour, minute = (int(x) for x in time_.split(":"))
+        assert 0 <= hour < 24 and 0 <= minute < 60
+        clock = f"{hour:02d}:{minute:02d}"
+    except (ValueError, AssertionError):
+        problems.append("Uhrzeit (HH:MM)")
+    return days, clock
 
 
 def valid_target(value: str) -> tuple[bool, int | None]:
@@ -712,26 +750,36 @@ def valid_target(value: str) -> tuple[bool, int | None]:
 
 @app.post("/admin/backups/jobs")
 async def backup_job_create(request: Request, name: str = Form(""), target_id: str = Form(""),
-                            all_servers: str = Form(""), scope: str = Form("whole")):
+                            all_servers: str = Form(""), scope: str = Form("whole"), schedule: str = Form(""),
+                            time_: str = Form("", alias="time"), keep_count: str = Form("")):
     """Creates a job for the servers picked first: each server complete, or (scope "pick") open the file browser
-    to choose folders and files next."""
+    to choose folders and files next. With a target also the schedule and how many backups to keep."""
     user = require_backups(request, "backups.manage")
     await check_csrf(request)
     name = " ".join(name.split())
     ok, tid = valid_target(target_id)
     if not name or len(name) > 80 or not ok:
-        return back("/admin/backups/new", "Bitte Name (1–80 Zeichen) und Ziel angeben")
+        return fail("/admin/backups/new", "Bitte Name (1–80 Zeichen) und Ziel angeben")
     names = server_names()
+    form = await request.form()
+    problems: list[str] = []
+    days, clock = schedule_from_form(form, time_, problems) if schedule and tid else ("", None)
+    keep_ok, keep = _int_choice(keep_count, backups.KEEP_COUNTS) if tid else (True, None)
+    if not keep_ok:
+        problems.append("Aufbewahrung")
+    if problems:
+        return fail("/admin/backups/new", i18n.t("Bitte prüfen: {list}", list=", ".join(i18n.t(x) for x in problems)))
     every = bool(all_servers) and user.is_owner
     picked = [] if every else list(dict.fromkeys(
-        i for i in (await request.form()).getlist("servers") if isinstance(i, str) and i in names))
+        i for i in form.getlist("servers") if isinstance(i, str) and i in names))
     for ident in picked:
         if not has(user, ident, "backups.manage"):
             deny(request, user, "backups.manage", ident)
     if not every and not picked:
-        return back("/admin/backups/new", "Bitte mindestens einen Server auswählen")
-    job_id = create_job(user, name, tid)
-    audit_user(request, user, "backup.job.create", detail={"job": name, "ziel": tid or "download"})
+        return fail("/admin/backups/new", "Bitte mindestens einen Server auswählen")
+    job_id = create_job(user, name, tid, days, clock, keep)
+    audit_user(request, user, "backup.job.create", detail={"job": name, "ziel": tid or "download",
+                                                           "zeitplan": f"{days} {clock}" if days else "-"})
     if every:
         with db.connect() as con:
             con.execute("UPDATE backup_jobs SET all_servers = 1 WHERE id = ?", (job_id,))
@@ -746,7 +794,7 @@ async def backup_job_create(request: Request, name: str = Form(""), target_id: s
     for ident in picked:
         error = add_items(user, job, ident, ["/"])
         if error:
-            return job_back(job_id, error)
+            return job_fail(job_id, error)
     return job_back(job_id, "Backup-Job angelegt. Zeitplan und weitere Einstellungen findest du hier.")
 
 
@@ -850,15 +898,7 @@ async def backup_job_save(request: Request, job_id: int, name: str = Form(""), t
     days = ""
     clock = None
     if schedule and tid:
-        days = "".join(sorted(d for d in form.getlist("weekdays") if isinstance(d, str) and len(d) == 1 and d in "0123456"))
-        if not days:
-            problems.append("mindestens einen Wochentag")
-        try:
-            hour, minute = (int(x) for x in time_.split(":"))
-            assert 0 <= hour < 24 and 0 <= minute < 60
-            clock = f"{hour:02d}:{minute:02d}"
-        except (ValueError, AssertionError):
-            problems.append("Uhrzeit (HH:MM)")
+        days, clock = schedule_from_form(form, time_, problems)
     if stop_mode not in backups.STOP_MODES:
         problems.append("Server vorher")
     warn_command = warn_command.strip()
@@ -902,7 +942,7 @@ async def backup_job_save(request: Request, job_id: int, name: str = Form(""), t
         if missing:
             problems.append(i18n.t("Server vorher stoppen braucht: {list}", list=", ".join(missing[:5])))
     if problems:
-        return job_back(job_id, i18n.t("Bitte prüfen: {list}", list=", ".join(i18n.t(x) for x in problems)))
+        return job_fail(job_id, i18n.t("Bitte prüfen: {list}", list=", ".join(i18n.t(x) for x in problems)))
     with db.connect() as con:
         con.execute(
             "UPDATE backup_jobs SET name = ?, target_id = ?, all_servers = ?, excludes = ?, weekdays = ?, time = ?,"
@@ -924,7 +964,7 @@ async def backup_job_delete(request: Request, job_id: int):
     if job is None:
         return back("/admin/backups")
     if manager().job_active(job_id):
-        return job_back(job_id, "Der Job läuft gerade. Bitte erst abbrechen oder warten.")
+        return job_fail(job_id, "Der Job läuft gerade. Bitte erst abbrechen oder warten.")
     with db.connect() as con:
         con.execute("DELETE FROM backup_jobs WHERE id = ?", (job_id,))
     audit_user(request, user, "backup.job.delete", detail={"job": job["name"]})
@@ -970,12 +1010,12 @@ async def backup_job_item_add(request: Request, job_id: int, identifier: str = F
         paths = [directory] if whole else [posixpath.join(directory, n) for n in names]
         page = browser_url(job_id, identifier, directory)
         if not paths:
-            return back(page, "Nichts ausgewählt")
+            return fail(page, "Nichts ausgewählt")
     else:
         paths, page = [clean_path(path)], f"/admin/backups/jobs/{job_id}"
     error = add_items(user, job, identifier, paths)
     if error:
-        return back(page, error)
+        return fail(page, error)
     audit_user(request, user, "backup.job.update", server=identifier, detail={"job": job["name"], "hinzu": paths})
     return back(page, "Hinzugefügt" if len(paths) == 1 else i18n.t("{n} Einträge hinzugefügt", n=len(paths)))
 
@@ -1014,11 +1054,11 @@ async def backup_job_run(request: Request, job_id: int, next: str = Form("")):
         return back("/admin/backups")
     target = "/admin/backups" if next != "job" else f"/admin/backups/jobs/{job_id}"
     if problem:
-        return back(target, problem)
+        return fail(target, problem)
     try:
         n = manager().enqueue(job, user.id, user.username)
     except BackupError as exc:
-        return back(target, str(exc))
+        return fail(target, str(exc))
     audit_user(request, user, "backup.start", detail={"job": job["name"], "server": n})
     return back("/admin/backups", i18n.t("Backup gestartet ({n} Server). Den Fortschritt siehst du hier.", n=n))
 
@@ -1037,12 +1077,12 @@ async def backup_job_download(request: Request, job_id: int):
             deny(request, user, key, idents[0] if len(idents) == 1 else None)
     problem = run_problems(user, job)
     if problem:
-        return back("/admin/backups", i18n.t("Der Job stoppt den Server vorher, dafür fehlt dir: {list}",
+        return fail("/admin/backups", i18n.t("Der Job stoppt den Server vorher, dafür fehlt dir: {list}",
                                              list=", ".join(problem[:5])))
     try:
         states = manager().begin_download(job, user.id, user.username)
     except BackupError as exc:
-        return back("/admin/backups", str(exc))
+        return fail("/admin/backups", str(exc))
     audit_user(request, user, "backup.download",
                detail={"job": job["name"], "server": [s.server_name for s in states]})
     stamp = datetime.now(ZoneInfo(settings.timezone)).strftime("%Y-%m-%d_%H-%M")
@@ -1073,15 +1113,15 @@ async def backup_run_download(request: Request, run_id: int):
         deny(request, user, "backups.download", run["identifier"])
     target = backups.load_target(run["target_id"])
     if not run["file"] or target is None:
-        return back(STORED, "Diese Backup-Datei gibt es nicht mehr.")
+        return fail(STORED, "Diese Backup-Datei gibt es nicht mehr.")
     try:
         found = await asyncio.to_thread(target.exists, run["file"])
     except BackupError as exc:
         target.close()
-        return back(STORED, str(exc))
+        return fail(STORED, str(exc))
     if not found:
         target.close()
-        return back(STORED, "Diese Backup-Datei gibt es nicht mehr.")
+        return fail(STORED, "Diese Backup-Datei gibt es nicht mehr.")
     part = request.headers.get("range")
     if downloads.counts(part):                    # part requests of one download count once
         audit_user(request, user, "backup.file_download", server=run["identifier"],
@@ -1140,7 +1180,7 @@ async def backup_run_verify(request: Request, run_id: int):
     try:
         manager().start_verify(run, user.id, user.username)
     except BackupError as exc:
-        return back(STORED, str(exc))
+        return fail(STORED, str(exc))
     return back(STORED, "Prüfung gestartet. Hatchtower liest die ganze Datei und prüft jede Datei darin;"
                                   " das Ergebnis steht danach in der Liste.")
 
@@ -1165,7 +1205,7 @@ async def backup_restore_page(request: Request, run_id: int):
     user = require_backups(request, "backups.restore")
     run = restorable(request, user, run_id)
     if run is None or not run["file"] or run["kind"] != "target":
-        return back(STORED, "Diese Backup-Datei gibt es nicht mehr.")
+        return fail(STORED, "Diese Backup-Datei gibt es nicht mehr.")
     ident = run["identifier"]
     names = server_names()
     with db.connect() as con:
@@ -1187,22 +1227,22 @@ async def backup_restore_start(request: Request, run_id: int, mode: str = Form("
     await check_csrf(request)
     run = restorable(request, user, run_id)
     if run is None or not run["file"] or run["kind"] != "target":
-        return back(STORED, "Diese Backup-Datei gibt es nicht mehr.")
+        return fail(STORED, "Diese Backup-Datei gibt es nicht mehr.")
     page = f"/admin/backups/runs/{run_id}/restore"
     ident = run["identifier"]
     if ident not in server_names():
-        return back(page, "Den Server gibt es im Panel nicht mehr. Zurückspielen geht nur auf einen vorhandenen Server.")
+        return fail(page, "Den Server gibt es im Panel nicht mehr. Zurückspielen geht nur auf einen vorhandenen Server.")
     if mode not in ("folder", "overwrite"):
-        return back(page, "Bitte wählen, wohin das Backup zurückgespielt wird.")
+        return fail(page, "Bitte wählen, wohin das Backup zurückgespielt wird.")
     if mode == "overwrite" and not confirm:
-        return back(page, "Bitte bestätigen, dass gleichnamige Dateien auf dem Server ersetzt werden.")
+        return fail(page, "Bitte bestätigen, dass gleichnamige Dateien auf dem Server ersetzt werden.")
     if stop:
         for key in RESTORE_STOP_NEEDS:
             require(request, user, ident, key)
     try:
         manager().start_restore(run, mode, bool(stop), user.id, user.username)
     except BackupError as exc:
-        return back(page, str(exc))
+        return fail(page, str(exc))
     audit_user(request, user, "backup.restore", server=ident,
                detail={"job": run["job_name"], "datei": run["file"],
                        "wohin": "Originalort" if mode == "overwrite" else "eigener Ordner", "stoppen": bool(stop),
@@ -1248,7 +1288,7 @@ async def backup_run_delete(request: Request, run_id: int):
     if not has(user, run["identifier"], "backups.manage"):
         deny(request, user, "backups.manage", run["identifier"])
     problem = await delete_run(request, user, run)
-    return back(STORED, problem or "Backup gelöscht")
+    return fail(STORED, problem) if problem else back(STORED, "Backup gelöscht")
 
 
 MAX_BULK = 200
@@ -1261,7 +1301,7 @@ async def backup_runs_bulk(request: Request, action: str = Form("")):
     passiert gar nichts (und der Versuch steht im Audit-Log)."""
     key = {"delete": "backups.manage", "verify": "backups.run"}.get(action)
     if key is None:
-        return back(STORED, "Bitte eine Aktion wählen.")
+        return fail(STORED, "Bitte eine Aktion wählen.")
     user = require_backups(request, key)
     await check_csrf(request)
     ids = sorted({int(v) for v in (await request.form()).getlist("run") if str(v).isdigit()})[:MAX_BULK]
@@ -1269,7 +1309,7 @@ async def backup_runs_bulk(request: Request, action: str = Form("")):
         runs = [r for r in (con.execute("SELECT * FROM backup_runs WHERE id = ?", (i,)).fetchone() for i in ids)
                 if r is not None and r["file"]]
     if not runs:
-        return back(STORED, "Keine Backups ausgewählt.")
+        return fail(STORED, "Keine Backups ausgewählt.")
     for run in runs:
         if not has(user, run["identifier"], key):
             deny(request, user, key, run["identifier"])
@@ -1286,7 +1326,7 @@ async def backup_runs_bulk(request: Request, action: str = Form("")):
     else:
         runs = [r for r in runs if r["kind"] == "target"]
         if len(runs) > MAX_BULK_VERIFY:
-            return back(STORED, i18n.t("Bitte höchstens {n} Backups auf einmal prüfen.",
+            return fail(STORED, i18n.t("Bitte höchstens {n} Backups auf einmal prüfen.",
                                                               n=MAX_BULK_VERIFY))
         started = []
         for run in runs:
@@ -1299,7 +1339,7 @@ async def backup_runs_bulk(request: Request, action: str = Form("")):
                          n=len(started))
     if problems:
         message += " " + i18n.t("Nicht möglich: {liste}", liste="; ".join(problems[:5]))
-    return back(STORED, message)
+    return back(STORED, message, error=bool(problems))
 
 
 # -- Save game of a server: a direct-download job shown as a button on the server page ----------------
@@ -1353,7 +1393,7 @@ async def files_backup_add(request: Request, ident: str, dir: str = Form("/"), j
     directory = clean_path(dir)
     names = [n for n in (await request.form()).getlist("names") if isinstance(n, str) and valid_name(n)]
     if not names:
-        return files_back(ident, directory, "Nichts ausgewählt")
+        return files_fail(ident, directory, "Nichts ausgewählt")
     paths = [posixpath.join(directory, n) for n in names]
     if job_id == "new":
         job = backups.load_job(create_job(user, i18n.t("{server}: Auswahl", server=server["name"])[:80], None))
@@ -1361,12 +1401,12 @@ async def files_backup_add(request: Request, ident: str, dir: str = Form("/"), j
     elif job_id.isdigit():
         job = own_job(request, user, int(job_id), "backups.manage")
         if job is None:
-            return files_back(ident, directory, "Diesen Backup-Job gibt es nicht mehr")
+            return files_fail(ident, directory, "Diesen Backup-Job gibt es nicht mehr")
     else:
-        return files_back(ident, directory, "Bitte einen Backup-Job wählen")
+        return files_fail(ident, directory, "Bitte einen Backup-Job wählen")
     error = add_items(user, job, ident, paths)
     if error:
-        return files_back(ident, directory, error)
+        return files_fail(ident, directory, error)
     audit_user(request, user, "backup.job.update", server=ident, detail={"job": job["name"], "hinzu": paths})
     # Im Ordner bleiben, damit sich gleich weitere Dateien hinzufügen lassen
     if job_id == "new":
@@ -1441,16 +1481,16 @@ async def backup_target_create(request: Request, name: str = Form(""), kind: str
     await check_csrf(request)
     name = " ".join(name.split())
     if not name or len(name) > 60:
-        return back(TARGETS, "Bitte einen Namen (1–60 Zeichen) angeben")
+        return fail(TARGETS, "Bitte einen Namen (1–60 Zeichen) angeben")
     now = db.utcnow()
     if kind == "smb":
         fields, error = smb_fields(await request.form())
         if error:
-            return back(TARGETS, error)
+            return fail(TARGETS, error)
         row = {"name": name, "kind": "smb", **fields}
         error, free = await checked(backups.SmbTarget(row, vault))
         if error:
-            return back(TARGETS, i18n.t("Nicht gespeichert: {grund}", grund=error))
+            return fail(TARGETS, i18n.t("Nicht gespeichert: {grund}", grund=error))
         where = backups.target_where(row)
     else:
         if mount == "data":
@@ -1458,15 +1498,15 @@ async def backup_target_create(request: Request, name: str = Form(""), kind: str
         elif mount in {m["path"] for m in backups.list_mounts()}:
             base = Path(mount)
         else:
-            return back(TARGETS, "Bitte einen Speicherort auswählen")
+            return fail(TARGETS, "Bitte einen Speicherort auswählen")
         sub = clean_subdir(subdir)
         if sub is None:
-            return back(TARGETS, "Ungültiger Unterordner")
+            return fail(TARGETS, "Ungültiger Unterordner")
         path = base / sub if sub else base
         try:
             await asyncio.to_thread(backups.check_local_path, path, settings.data_dir)
         except BackupError as exc:
-            return back(TARGETS, str(exc))
+            return fail(TARGETS, str(exc))
         row = {"name": name, "kind": "local", "path": str(path)}
         free = shutil.disk_usage(path).free
         where = str(path)
@@ -1490,16 +1530,16 @@ async def backup_target_update(request: Request, target_id: int, name: str = For
         return back(TARGETS)
     name = " ".join(name.split())
     if not name or len(name) > 60:
-        return back(TARGETS, "Bitte einen Namen (1–60 Zeichen) angeben")
+        return fail(TARGETS, "Bitte einen Namen (1–60 Zeichen) angeben")
     fields: dict = {"name": name}
     if old["kind"] == "smb":
         smb, error = smb_fields(await request.form(), old)
         if error:
-            return back(TARGETS, error)
+            return fail(TARGETS, error)
         fields.update(smb)
         error, free = await checked(backups.SmbTarget({**dict(old), **fields}, vault))
         if error:
-            return back(TARGETS, i18n.t("Nicht gespeichert: {grund}", grund=error))
+            return fail(TARGETS, i18n.t("Nicht gespeichert: {grund}", grund=error))
         fields.update(checked_at=db.utcnow(), check_ok=1, check_free=free, check_error=None)
     with db.connect() as con:
         con.execute(f"UPDATE backup_targets SET {', '.join(f'{k} = ?' for k in fields)}, updated_at = ? WHERE id = ?",
@@ -1523,7 +1563,7 @@ async def backup_target_test(request: Request, target_id: int):
         free = await asyncio.to_thread(target.free_bytes)
     except BackupError as exc:
         backups.record_check(target_id, False, error=str(exc))
-        return back(TARGETS, i18n.t("Test fehlgeschlagen: {grund}", grund=exc))
+        return fail(TARGETS, i18n.t("Test fehlgeschlagen: {grund}", grund=exc))
     finally:
         target.close()
     backups.record_check(target_id, True, free)
@@ -1541,7 +1581,7 @@ async def backup_target_delete(request: Request, target_id: int):
     with db.connect() as con:
         used = con.execute("SELECT COUNT(*) FROM backup_jobs WHERE target_id = ?", (target_id,)).fetchone()[0]
         if used:
-            return back(TARGETS, "Das Ziel wird noch von Backup-Jobs benutzt")
+            return fail(TARGETS, "Das Ziel wird noch von Backup-Jobs benutzt")
         con.execute("UPDATE backup_runs SET target_id = NULL, file = NULL WHERE target_id = ?", (target_id,))
         con.execute("DELETE FROM backup_targets WHERE id = ?", (target_id,))
     audit.record("backup.target.delete", user_id=owner.id, username=owner.username, ip=ip_of(request),

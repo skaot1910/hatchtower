@@ -18,8 +18,8 @@ from .permissions import (UserContext, load_grants)
 from .ptero import PteroError
 from .views import fmt_dt, presence_detail, presence_history
 from .wings import console_stream
-from .main import (app, back, check_csrf, check_csrf_header, current_user, deny, get_server_or_deny, ip_of, load_server,
-                   load_servers, power_error_text, render, require, settings, vault)
+from .main import (app, back, check_csrf, check_csrf_header, current_user, deny, fail, get_server_or_deny, ip_of, load_server,
+                   load_servers, power_error_text, render, require, settings, simple_view, vault)
 from .routes_users import pending_reviews, pending_users
 
 
@@ -37,17 +37,20 @@ async def dashboard(request: Request, als: int | None = None):
         if not user.is_owner:
             deny(request, user, "preview")
         with db.connect() as con:
-            target = con.execute("SELECT id, username, role FROM users WHERE id = ?", (als,)).fetchone()
+            target = con.execute("SELECT id, username, role, view_mode, view_locked FROM users WHERE id = ?",
+                                 (als,)).fetchone()
         if target is None:
             return back("/admin/users")
         view_user = UserContext(target["id"], target["username"], target["role"], settings.read_only,
-                                load_grants(target["id"]))
+                                load_grants(target["id"]), view_mode=target["view_mode"],
+                                view_locked=bool(target["view_locked"]))
         preview = target["username"]
         audit.record("preview.as_user", user_id=user.id, username=user.username, ip=ip_of(request),
                      detail=target["username"])
     servers = load_servers(view_user)
     down = app.state.monitor.down_since
-    return render(request, "dashboard.html", servers=servers, preview=preview,
+    return render(request, "dashboard.html", servers=servers, preview=preview, preview_id=als,
+                  simple_view=simple_view(view_user), nav_user=view_user,
                   first_steps=first_steps(servers) if user.is_owner and not preview else None,
                   new_servers=pending_reviews() if user.is_owner and not preview else [],
                   new_users=pending_users() if user.is_owner and not preview else [],
@@ -63,19 +66,24 @@ def first_steps(servers: list) -> list[dict] | None:
         return None
     with db.connect() as con:
         users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        jobs = con.execute("SELECT COUNT(*) FROM backup_jobs").fetchone()[0]
+        # a direct download stores nothing: only jobs with a target count as a backup
+        jobs = con.execute("SELECT COUNT(*) FROM backup_jobs WHERE target_id IS NOT NULL").fetchone()[0]
+        targets = con.execute("SELECT COUNT(*) FROM backup_targets").fetchone()[0]
     steps = [
         {"done": True, "text": i18n.t("Mit {panel} verbunden"), "href": "/admin/connection"},
-        {"done": bool(settings.admin_key) and not settings.read_only,
-         "text": i18n.t("Server anlegen können: Admin-Key hinterlegen und Modus „Lesen und steuern“"),
+        {"done": not settings.read_only, "text": i18n.t("Starten und Stoppen erlauben: Modus „Lesen und steuern“"),
+         "href": "/admin/connection#modus"},
+        {"done": bool(settings.admin_key), "optional": True,
+         "text": i18n.t("Server in Hatchtower anlegen: Admin-Key hinterlegen (optional)"),
          "href": "/admin/connection#admin-key"},
         {"done": bool(servers), "text": i18n.t("Ersten Server anlegen"), "href": "/admin/servers/new"},
         {"done": bool(db.get_setting("public_host")), "text": i18n.t("Öffentliche Adresse eintragen, damit Spieler die richtige Adresse sehen"),
          "href": "/admin/network"},
-        {"done": jobs > 0, "text": i18n.t("Backups einrichten"), "href": "/admin/backups"},
+        {"done": jobs > 0, "text": i18n.t("Backups einrichten"),
+         "href": "/admin/backups/new" if targets else "/admin/backups/targets"},
         {"done": users > 1, "text": i18n.t("Freunde einladen"), "href": "/admin/users/new"},
     ]
-    return None if all(s["done"] for s in steps) else steps
+    return None if all(s["done"] or s.get("optional") for s in steps) else steps
 
 
 @app.post("/dashboard/first-steps/hide")
@@ -183,9 +191,12 @@ async def server_detail(request: Request, ident: str, log: str = "", log_n: int 
 
 
 def welcome_for(request: Request, user, server: dict) -> dict | None:
-    """"So verbindest du dich" right after creating (?neu=1) and while the server is being installed: the address,
-    the ports to open in the router with the protocol of the game, and what to set up next."""
-    if request.query_params.get("neu") != "1" and not server.get("install_state"):
+    """"So verbindest du dich" right after creating (?neu=1), while the server is being installed and, for owners, until
+    they tick the new server off: the address, the ports to open in the router with the protocol of the game, and what
+    to set up next. Not after a failed installation: there is nothing to connect to."""
+    install = server.get("install_state")
+    fresh = user.is_owner and any(n["identifier"] == server["identifier"] for n in pending_reviews())
+    if install == "failed" or not (install or fresh or request.query_params.get("neu") == "1"):
         return None
     game = eggsetup.find_game(server.get("egg_ptero") or "", server.get("egg") or "")
     task = installwatch.pending(server["identifier"])
@@ -193,7 +204,7 @@ def welcome_for(request: Request, user, server: dict) -> dict | None:
     node_ip = (server.get("internal_address") or "").rpartition(":")[0]
     return {"protocol": i18n.t(game.protocol) if game else i18n.t("TCP und UDP"), "ports": ports, "node_ip": node_ip,
             "eula": bool(task and task["accept_eula"]), "autostart": bool(task and task["start"]),
-            "public_missing": not server.get("has_public_address"), "owner": user.is_owner}
+            "public_missing": not server.get("has_public_address"), "owner": user.is_owner, "can_close": fresh}
 
 
 def load_presence(server: dict) -> dict:
@@ -330,7 +341,7 @@ async def server_eula(request: Request, ident: str):
     except PteroError as exc:
         audit.record("server.eula", result="error", user_id=user.id, username=user.username, ip=ip_of(request),
                      server=ident, detail=str(exc)[:300])
-        return back(f"/servers/{ident}", i18n.t("Das hat nicht geklappt: {grund}", grund=str(exc)))
+        return fail(f"/servers/{ident}", i18n.t("Das hat nicht geklappt: {grund}", grund=str(exc)))
     if started:
         app.state.automation.note_power(ident, "start")
         app.state.monitor.follow(ident)
@@ -402,7 +413,7 @@ async def server_settings_save(request: Request, ident: str, ingame_name: str = 
     port = None
     if query_port.strip():
         if not query_port.strip().isdigit() or not 1 <= int(query_port) <= 65535:
-            return back(f"/servers/{ident}/settings", "Query-Port muss zwischen 1 und 65535 liegen")
+            return fail(f"/servers/{ident}/settings", "Query-Port muss zwischen 1 und 65535 liegen")
         port = int(query_port)
     # Wer das Passwort nicht sieht, bekommt ein leeres Feld: leer heißt dann „unverändert“
     password_field = {}
@@ -440,7 +451,7 @@ async def server_logo(request: Request, ident: str, logo: UploadFile = File(...)
     try:
         filename = logos.store_logo(data, settings.logo_dir)
     except logos.LogoError as exc:
-        return back(f"/servers/{ident}/settings", str(exc))
+        return fail(f"/servers/{ident}/settings", str(exc))
     with db.connect() as con:
         old = con.execute("SELECT logo_file FROM server_meta WHERE identifier = ?", (ident,)).fetchone()
     upsert_meta(ident, user, logo_file=filename)

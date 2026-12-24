@@ -292,6 +292,13 @@ input[type="file"] { padding: 7px; }
 .copyable { cursor: copy; border-radius: 6px; padding: 0 4px; margin-right: -4px; }
 .copyable:hover { background: var(--accent-bg); }
 .copyable.copied { background: var(--green-bg); color: var(--green-fg); }
+.copy-value { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.copy-btn { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--faint); cursor: pointer; }
+.copy-btn:hover { background: var(--accent-bg); color: var(--accent-text); }
+.copy-btn .ico-ui { width: 15px; height: 15px; }
+.copy-line { display: flex; gap: 8px; align-items: center; }
+.copy-line .copy-field { flex: 1; min-width: 0; }
+.copy-area { position: fixed; top: 0; left: -100vw; width: 1px; height: 1px; opacity: 0; }
 
 .metrics { display: grid; gap: 8px; }
 .metric .kv { border: 0; padding: 0 0 3px; }
@@ -329,6 +336,12 @@ input[type="file"] { padding: 7px; }
 
 /* Tabellen */
 .table-card { padding: 0; overflow-x: auto; }
+/* Tablets and small windows: wrap instead of pushing the buttons at the end of a row out of the card */
+@media (min-width: 721px) and (max-width: 1279px) {
+  .table-card .table :is(th, td) { padding-left: 9px; padding-right: 9px; overflow-wrap: break-word; }
+  .table-card .table td.nowrap { white-space: normal; }
+  .table-card .table td.mono { overflow-wrap: anywhere; }
+}
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); font-weight: 700; padding: 11px 16px; border-bottom: 1px solid var(--line-2); background: var(--subtle); }
 .table-card .table th:first-child { border-top-left-radius: var(--radius); }
@@ -1661,7 +1674,7 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
 }
 /* Simple view on wide screens: little content, so a narrow list with low rows */
 @media (min-width: 1101px) {
-  .grid.simple-grid.list-view { max-width: 980px; grid-template-columns: minmax(200px, 1fr) 230px auto; gap: 0 24px; }
+  .grid.simple-grid.list-view { max-width: 1020px; grid-template-columns: minmax(200px, 1fr) 275px auto; gap: 0 24px; }
   .list-view .simple-card { display: grid; grid-template-areas: none; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 0 24px; padding: 10px 18px; }
   .list-view .simple-card :is(.card-head, .facts, .power) { grid-area: auto; }
   .list-view .simple-card .card-head { grid-column: 1; grid-row: 1; }
@@ -1733,8 +1746,8 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
 }
 @media (min-width: 1440px) {
   /* simple view, enough room: address and password side by side in fixed columns */
-  .grid.simple-grid.list-view { max-width: 1080px; grid-template-columns: minmax(240px, 1fr) 480px auto; }
-  .list-view .simple-card .facts { grid-template-columns: 270px 190px; gap: 0 20px; }
+  .grid.simple-grid.list-view { max-width: 1120px; grid-template-columns: minmax(240px, 1fr) 520px auto; }
+  .list-view .simple-card .facts { grid-template-columns: 290px 210px; gap: 0 20px; }
 }
 /* copyable values have a small hover padding; in list rows they start on the same edge as plain values */
 @media (min-width: 1101px) {
@@ -1772,6 +1785,7 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
   .list-view .server-card:not(.simple-card) .metric .kv > span:first-child { font-size: 11.5px; }
   .list-view .server-card:not(.simple-card) .metric .kv > span:last-child { font-size: 13px; }
   .list-view .server-card:not(.simple-card) .bar { height: 3px; }
+  .list-view .server-card:not(.simple-card) .copy-btn { display: none; }   /* no room next to the address; tapping it copies, too */
   .list-view .server-card:not(.simple-card) .power { grid-area: power; display: flex; gap: 6px; justify-content: flex-start; }
   .list-view .server-card:not(.simple-card) .pbtn { min-height: 34px; min-width: 40px; padding: 3px 10px; font-size: 14px; }
   .list-view .server-card:not(.simple-card) .pbtn span { display: none; }   /* icons only; the title names the action */
@@ -1882,6 +1896,10 @@ details.glossary > summary { list-style: none; cursor: pointer; width: 18px; hei
 details.glossary > summary::-webkit-details-marker { display: none; }
 details.glossary[open] > summary { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-line); }
 .glossary-pop { position: absolute; z-index: 30; top: 24px; left: -8px; width: min(300px, 80vw); background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius-sm); padding: 10px 12px; box-shadow: var(--shadow-card); font-size: 13px; color: var(--text); line-height: 1.5; text-transform: none; letter-spacing: normal; }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 540px) {
+  /* at the lower edge of the screen: next to the "?" it would run out of the side */
+  .glossary-pop { position: fixed; top: auto; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; font-size: 14.5px; }
+}
 .glossary-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; margin: 0; }
 .glossary-list dt { font-weight: 600; color: var(--strong); scroll-margin-top: 80px; }
 .glossary-list dd { margin: 0; color: var(--muted); line-height: 1.55; }
@@ -1899,3 +1917,25 @@ details.glossary[open] > summary { background: var(--accent-bg); color: var(--ac
 .egg-script { max-height: 420px; overflow: auto; white-space: pre; font-size: 12.5px; }
 .custom-size-fields { display: grid; gap: 6px; }
 .custom-size-fields input { width: 5.5em; padding: 4px 6px; }
+
+/* Checkboxes and radio buttons keep their size next to long labels */
+:is(input[type="checkbox"], input[type="radio"]) { flex: none; }
+/* A hidden legend is positioned: without this it widened the page */
+fieldset { position: relative; min-width: 0; }
+.mono { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .group-matrix .gm-perm { white-space: normal; min-width: 0; max-width: 140px; }
+  .group-matrix thead th { min-width: 116px; }
+}
+/* The tabs of a server stay on one line, narrow screens scroll them */
+.server-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.server-tabs a { white-space: nowrap; }
+a.badge-ro { text-decoration: none; }
+/* State unknown: start, restart and stop are all offered, too many for one line of the column */
+@media (min-width: 1101px) { .list-view .server-card:not(.simple-card) .power[data-state="unknown"] { flex-wrap: wrap; } }
+.pbtn:disabled { opacity: .55; cursor: not-allowed; }
+/* Unsaved permissions: the button stays in sight while scrolling through the servers */
+.save-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.save-note { display: none; color: var(--amber-fg); }
+.is-dirty .save-note { display: inline; }
+.is-dirty .save-bar { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 5; padding: 10px 14px; border: 1px solid var(--amber-line); border-radius: var(--radius-sm); background: var(--card); box-shadow: var(--shadow-card); }

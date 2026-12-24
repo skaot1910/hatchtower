@@ -133,3 +133,38 @@ def test_guided_create_form(owner):
     owner.locator("details.advanced > summary").click()
     expect(owner.locator("select[name=allocation]")).to_be_visible()
     no_errors(owner)
+
+
+def test_refused_form_keeps_its_entries(owner, target):
+    """A red message instead of a green one, and nothing has to be typed again."""
+    if not target.local:
+        pytest.skip("changes settings")
+    owner.goto("/admin/network")
+    owner.fill("input[name=public_host]", "http://not a host")
+    owner.locator("form:has(input[name=public_host]) button[type=submit]").click()
+    expect(owner.locator("[data-flash-error]")).to_be_visible()
+    expect(owner.locator("input[name=public_host]")).to_have_value("http://not a host")
+    owner.goto("/admin/network")                                     # only for the one page after the error
+    expect(owner.locator("input[name=public_host]")).not_to_have_value("http://not a host")
+    no_errors(owner)
+
+
+def test_server_tabs_lead_to_files_backups_and_schedules(owner, target):
+    owner.goto(f"/servers/{target.server}")
+    tabs = owner.locator(".server-tabs")
+    tabs.locator("a[data-tab-link=konsole]").click()
+    expect(owner.locator("#konsole")).to_be_visible()
+    for part in ("/files", f"/admin/automation?server={target.server}", f"/admin/backups?jserver={target.server}"):
+        owner.goto(f"/servers/{target.server}")
+        tabs.locator(f"a[href$='{part}']").click()
+        owner.locator(f"a.backlink[href='/servers/{target.server}']").click()
+        expect(owner.locator("#server-detail")).to_be_visible()
+    no_errors(owner)
+
+
+def test_copy_button_works_with_the_keyboard(owner, target):
+    owner.goto(f"/servers/{target.server}")
+    owner.locator("[data-copy-button]:visible").first.focus()
+    owner.keyboard.press("Enter")
+    expect(owner.locator(".toast.ok")).to_be_visible()
+    no_errors(owner)

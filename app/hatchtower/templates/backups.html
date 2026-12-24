@@ -3,6 +3,7 @@
 {% block title %}{{ _("Backups") }} · {{ brand.name }}{% endblock %}
 {% block content %}
 {% import "_backup_kinds.html" as bk %}
+{% if from_server %}<a class="backlink" href="/servers/{{ from_server.identifier }}">← {{ from_server.name }}</a>{% endif %}
 <div class="page-head">
   <div><h1>{{ _("Backups") }}</h1><p class="muted">{{ _("Hatchtower liest die Dateien über {panel} und legt sie als ZIP ab – eine Datei pro Server und Lauf. Mehrere Backups laufen nacheinander.") }}</p></div>
 </div>
@@ -184,7 +185,7 @@
   {% if direct_gaps %}<p class="alert small">{{ _("Direktdownload ist für dich freigegeben bei: {servers}. Dafür gibt es aber noch keinen Direktdownload-Job – bitte einen Owner, einen anzulegen.", servers=direct_gaps|join(", ")) }}</p>{% endif %}
   {% if owner_direct_gaps %}<div class="alert small">{{ _("Diese Benutzer haben das Recht „Direktdownload aus dem Livesystem“, aber keinen Direktdownload-Job, den sie damit ausführen können. Lege einen Job ohne Ziel mit dem Server an:") }}<ul>{% for g in owner_direct_gaps %}<li>{{ g }}</li>{% endfor %}</ul></div>{% endif %}
 
-  {% if can_create %}<p class="small"><a href="/admin/backups/new">{{ _("Neuen Backup-Job anlegen") }}</a></p>{% endif %}
+  {% if can_create %}<p class="small"><a href="/admin/backups/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuen Backup-Job für {name} anlegen", name=from_server.name) if from_server else _("Neuen Backup-Job anlegen") }}</a></p>{% endif %}
 </section>
 {% endif %}
 
@@ -203,7 +204,7 @@
         <legend>{{ _("Welche Server?") }}</legend>
         {% if user.is_owner %}<label class="check"><input type="checkbox" name="all_servers" value="1" data-job-all> {{ _("Alle Server, auch künftige – jeweils komplett") }}</label>{% endif %}
         <div class="server-picks" data-job-servers>
-          {% for ident, name in servers %}<label class="check"><input type="checkbox" name="servers" value="{{ ident }}"{% if servers|length == 1 %} checked{% endif %}> {{ name }}</label>{% endfor %}
+          {% for ident, name in servers %}<label class="check"><input type="checkbox" name="servers" value="{{ ident }}"{% if servers|length == 1 or (from_server and from_server.identifier == ident) %} checked{% endif %}> {{ name }}</label>{% endfor %}
         </div>
       </fieldset>
       <fieldset class="perm-group" data-job-scope>
@@ -212,15 +213,33 @@
         <label class="check"><input type="radio" name="scope" value="pick"> {{ _("Nur bestimmte Ordner und Dateien (wählst du gleich danach aus)") }}</label>
       </fieldset>
       <div class="form-grid">
-        <label>{{ _("Name") }}<input name="name" required maxlength="80" placeholder="{{ _("Spielstände nachts") }}"></label>
+        <label>{{ _("Name") }}<input name="name" required maxlength="80" value="{{ from_server.name if from_server else '' }}" placeholder="{{ _("Spielstände nachts") }}"></label>
         <label>{{ _("Ziel") }}
-          <select name="target_id">
-            <option value="">{{ _("Direktdownload aus dem Livesystem (nur von Hand, wird nicht gespeichert)") }}</option>
+          <select name="target_id" data-job-target>
             {% for t in targets %}<option value="{{ t.id }}">{{ t.name }} ({{ t.path }})</option>{% endfor %}
+            <option value="">{{ _("Direktdownload aus dem Livesystem (nur von Hand, wird nicht gespeichert)") }}</option>
           </select>
         </label>
       </div>
-      <p class="faint small">{{ _("Danach legst du Zeitplan und Aufbewahrung fest und ob der Server vorher gestoppt wird. Dateien und Ordner kannst du auch direkt im Datei-Explorer eines Servers auswählen und zu einem Job hinzufügen.") }}</p>
+      {% if targets %}
+      <fieldset class="perm-group" data-job-stored>
+        <legend>{{ _("Wann und wie viele?") }}</legend>
+        <label class="check"><input type="checkbox" name="schedule" value="1" checked> {{ _("Automatisch ausführen") }}</label>
+        <div class="weekdays-inline">
+          {% for d in weekdays %}<label class="check"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}" checked> {{ d }}</label>{% endfor %}
+        </div>
+        <div class="form-grid">
+          <label>{{ _("Uhrzeit") }}<input name="time" type="time" value="{{ time_default }}"></label>
+          <label>{{ _("Aufbewahren: Anzahl pro Server") }}
+            <select name="keep_count">
+              <option value="">{{ _("unbegrenzt") }}</option>
+              {% for n in keep_counts %}<option value="{{ n }}" {% if n == keep_default %}selected{% endif %}>{{ _("die letzten {n}", n=n) }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+      </fieldset>
+      {% endif %}
+      <p class="faint small">{{ _("Danach kannst du festlegen, ob der Server vorher gestoppt wird. Dateien und Ordner kannst du auch direkt im Datei-Explorer eines Servers auswählen und zu einem Job hinzufügen.") }}</p>
       <button class="btn btn-primary" type="submit">{{ _("Anlegen") }}</button>
     </form>
 </section>
@@ -269,7 +288,8 @@
         <td data-label="{{ _("Server") }}">{{ x.r.server_name or x.r.identifier }}</td>
         <td data-label="{{ _("Ergebnis") }}"><span class="backup-status backup-status-{{ x.r.status }}">{{ x.status }}</span>
           {% if x.r.file and x.verified %}
-            {% if x.r.verify_ok %}<span class="badge badge-ok" title="{{ _("Die ganze Datei wurde gelesen, alle Prüfsummen stimmen.") }}">{{ _("geprüft") }}</span>
+            {% if x.empty %}<span class="badge badge-bad" title="{{ _("Nichts von dem, was der Job sichern soll, lag auf dem Server. Prüf die Ordner im Job.") }}">{{ _("leer") }}</span>
+            {% elif x.r.verify_ok %}<span class="badge{% if x.r.status == 'ok' %} badge-ok{% endif %}" title="{{ _("Die ganze Datei wurde gelesen, alle Prüfsummen stimmen.") }}">{{ _("geprüft") }}</span>
             {% else %}<span class="badge badge-bad">{{ _("Prüfung fehlgeschlagen") }}</span>{% endif %}
           {% elif x.r.file and x.r.kind == 'target' %}<span class="badge" title="{{ _("Backups aus älteren Versionen wurden nach dem Schreiben nicht geprüft. „Prüfen“ holt das nach.") }}">{{ _("ungeprüft") }}</span>{% endif %}
           {% if x.restored %}<span class="badge badge-ok" title="{{ _("Zuletzt erfolgreich zurückgespielt: {zeit}", zeit=x.restored) }}">{{ _("wiederhergestellt") }}</span>{% endif %}

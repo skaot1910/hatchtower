@@ -49,23 +49,26 @@
   </div>
   <div class="sidebar-menu" id="topbar-menu">
   {% if settings.read_only %}<div class="badges">
-    <span class="badge badge-ro" title="{{ _("Schreibzugriffe auf {panel} sind gesperrt") }}">{{ _("Read-only") }}</span>
+    {% if nav_user.is_owner %}<a class="badge badge-ro" href="/admin/connection#modus" title="{{ _("Schreibzugriffe auf {panel} sind gesperrt") }}">{{ _("Nur lesen") }}</a>
+    {% else %}<span class="badge badge-ro" title="{{ _("Schreibzugriffe auf {panel} sind gesperrt") }}">{{ _("Nur lesen") }}</span>{% endif %}
   </div>{% endif %}
+  {% macro nav_link(href, label, on) %}<a href="{{ href }}"{% if on %} class="active" aria-current="page"{% endif %}>{{ label }}{% if caller %}{{ caller() }}{% endif %}</a>{% endmacro %}
+  {% set here_path = request.url.path %}
   <nav class="nav" aria-label="{{ _("Navigation") }}">
-    {% if user.is_owner %}<span class="nav-label">{{ _("Betrieb") }}</span>{% endif %}
-    <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">{{ _("Übersicht") }}</a>
-    {% if user.can_automate %}
-    <a href="/admin/automation" class="{% if request.url.path.startswith('/admin/automation') %}active{% endif %}">{{ _("Automationen") }}</a>
+    {% if nav_user.is_owner %}<span class="nav-label">{{ _("Betrieb") }}</span>{% endif %}
+    {{ nav_link("/", _("Übersicht"), here_path == "/") }}
+    {% if nav_user.can_automate %}
+    {{ nav_link("/admin/automation", _("Automationen"), here_path.startswith("/admin/automation")) }}
     {% endif %}
-    {% if user.can_backup %}
-    <a href="/admin/backups" class="{% if request.url.path.startswith('/admin/backups') %}active{% endif %}">{{ _("Backups") }}</a>
+    {% if nav_user.can_backup %}
+    {{ nav_link("/admin/backups", _("Backups"), here_path.startswith("/admin/backups")) }}
     {% endif %}
-    {% if user.is_owner %}
+    {% if nav_user.is_owner %}
     <span class="nav-label">{{ _("Verwaltung") }}</span>
-    <a href="/admin/servers" class="{% if nav_section == 'servers' %}active{% endif %}">{{ _("Server") }}</a>
-    <a href="/admin/users" class="{% if nav_section == 'users' %}active{% endif %}">{{ _("Benutzer") }}</a>
-    <a href="/admin/appearance" class="{% if nav_section == 'appearance' %}active{% endif %}">{{ _("Community") }}</a>
-    <a href="{{ '/admin/updates' if update_available else '/admin/system' }}" class="{% if nav_section == 'system' %}active{% endif %}">{{ _("System") }}{% if update_available %} <span class="nav-dot" title="{{ _("Neue Version verfügbar") }}"></span>{% endif %}</a>
+    {{ nav_link("/admin/servers", _("Navigation|Server"), nav_section == "servers") }}
+    {{ nav_link("/admin/users", _("Benutzer"), nav_section == "users") }}
+    {{ nav_link("/admin/appearance", _("Community"), nav_section == "appearance") }}
+    {% call nav_link("/admin/updates" if update_available else "/admin/system", _("System"), nav_section == "system") %}{% if update_available %} <span class="nav-dot" title="{{ _("Neue Version verfügbar") }}"></span>{% endif %}{% endcall %}
     {% endif %}
   </nav>
   <div class="account">
@@ -110,6 +113,7 @@
     <a class="btn btn-sm" href="/admin/network">{{ _("Zum Netzwerk") }}</a>
   </div>
   {% endif %}
+  {% if flash_error %}<div class="alert" role="alert" data-flash-error>{{ flash_error }}</div>{% endif %}
   {% if flash %}<div class="flash" role="status">{{ flash }}</div>{% endif %}
   {% if section_tabs and user and user.is_owner %}{% include "_tabs.html" %}{% elif page_tabs and user %}{% include "_page_tabs.html" %}{% endif %}
   {% block content %}{% endblock %}

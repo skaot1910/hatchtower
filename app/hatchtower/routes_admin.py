@@ -24,7 +24,7 @@ from fastapi import File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import audit, db, eggcatalog, eggsetup, i18n, installwatch, main, setup
-from .main import (app, back, check_csrf, current_user, deny, get_server_or_deny, ip_of, render, require,
+from .main import (app, back, check_csrf, current_user, deny, fail, get_server_or_deny, ip_of, render, require,
                    require_owner, settings, vault)
 from .ptero import AdminKeyMissing, PteroError, ReadOnlyViolation
 from .views import fmt_dt
@@ -84,11 +84,11 @@ async def run_admin(request: Request, user, action: str, target: str, ok: str, d
     try:
         await coro
     except AdminKeyMissing:
-        return back(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except PteroError as exc:
         audit.record(action, result="error", user_id=user.id, username=user.username, ip=ip_of(request),
                      server=ident, detail={**detail, "fehler": str(exc)[:300]})
-        return back(target, i18n.t("Das Panel hat die Änderung abgelehnt: {grund}", grund=str(exc)))
+        return fail(target, i18n.t("Das Panel hat die Änderung abgelehnt: {grund}", grund=str(exc)))
     audit.record(action, user_id=user.id, username=user.username, ip=ip_of(request), server=ident, detail=detail)
     app.state.monitor.request_sync()
     return back(done or target, ok)
@@ -176,10 +176,14 @@ async def test_admin_key(key: str) -> list[dict]:
         await c.close()
 
 
-def admin_back(target: str, message: str) -> RedirectResponse:
+def admin_back(target: str, message: str, error: bool = False) -> RedirectResponse:
     if not target.startswith(("/setup", "/admin/connection")):
         target = "/admin/connection"
-    return back(target + ("#admin-key" if target.startswith("/admin/connection") else ""), message)
+    return back(target + ("#admin-key" if target.startswith("/admin/connection") else ""), message, error)
+
+
+def admin_fail(target: str, message: str) -> RedirectResponse:
+    return admin_back(target, message, error=True)
 
 
 @app.post("/admin/connection/admin-key")
@@ -192,19 +196,19 @@ async def admin_key_save(request: Request, admin_key: str = Form(""), next: str 
     await check_csrf(request)
     key = settings.app_key if use_app_key == "1" else admin_key.strip()
     if not settings.configured:
-        return admin_back(next, "Bitte zuerst die Verbindung zum Panel speichern.")
+        return admin_fail(next, "Bitte zuerst die Verbindung zum Panel speichern.")
     if not key:
-        return admin_back(next, "Bitte den Admin-Key eintragen.")
+        return admin_fail(next, "Bitte den Admin-Key eintragen.")
     if use_app_key != "1" and key in (settings.app_key, settings.client_key):
-        return admin_back(next, "Das ist einer der bereits gespeicherten Keys. Für die Server-Administration bitte einen "
+        return admin_fail(next, "Das ist einer der bereits gespeicherten Keys. Für die Server-Administration bitte einen "
                                 "eigenen Key mit Schreibrechten anlegen.")
     problem = None if use_app_key == "1" else setup.key_problem(key, settings.panel.app_prefix)
     if problem:
-        return admin_back(next, problem)
+        return admin_fail(next, problem)
     try:
         results = await test_admin_key(key)
     except PteroError as exc:
-        return admin_back(next, i18n.t("Der Admin-Key wurde abgelehnt: {grund}",
+        return admin_fail(next, i18n.t("Der Admin-Key wurde abgelehnt: {grund}",
                                        grund=setup.explain(exc, "Admin-Key", settings.panel.name)))
     missing = [r for r in results if r["ok"] is False]
     db.set_setting(ADMIN_CHECK_KEY, json.dumps({"at": db.utcnow(), "results": results, "saved": not missing}), owner.id)
@@ -213,9 +217,9 @@ async def admin_key_save(request: Request, admin_key: str = Form(""), next: str 
                  detail={"fehlende_rechte": [r["need"] for r in missing] or None, "gespeichert": not missing})
     if missing:
         if use_app_key == "1":
-            return admin_back(next, i18n.t("Der Application-Key hat nicht genug Rechte ({rechte}). Gib ihm diese Rechte im Panel oder leg einen eigenen Admin-Key an.",
+            return admin_fail(next, i18n.t("Der Application-Key hat nicht genug Rechte ({rechte}). Gib ihm diese Rechte im Panel oder leg einen eigenen Admin-Key an.",
                                            rechte=", ".join(r["need"] for r in missing)))
-        return admin_back(next, i18n.t("Nicht gespeichert: Dem Key fehlen Rechte ({rechte}).",
+        return admin_fail(next, i18n.t("Nicht gespeichert: Dem Key fehlen Rechte ({rechte}).",
                                        rechte=", ".join(r["need"] for r in missing)))
     setup.save_values({"admin_key": key}, vault, owner.id)
     settings.admin_key = key
@@ -328,11 +332,11 @@ async def admin_write(request: Request, ident: str, perm: str | None, handler) -
         srv, _ref = await admin_server_for(request, user, ident, perm)
         return await handler(user, srv, await request.form())
     except AdminKeyMissing:
-        return back(admin_page_target(ident), "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail(admin_page_target(ident), "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except ValueError as exc:
-        return back(admin_page_target(ident), str(exc))
+        return fail(admin_page_target(ident), str(exc))
     except PteroError as exc:
-        return back(admin_page_target(ident), i18n.t("Das Panel antwortet nicht wie erwartet: {grund}", grund=str(exc)))
+        return fail(admin_page_target(ident), i18n.t("Das Panel antwortet nicht wie erwartet: {grund}", grund=str(exc)))
 
 
 @app.post("/servers/{ident}/admin/details")
@@ -575,7 +579,7 @@ async def guided_page(request: Request, egg_id: str, node: str, values, errors: 
     except PteroError as exc:
         return render(request, "admin_server_new.html", reason=None, error=str(exc), tiles=[], guided=None, checks=[])
     if g is None:
-        return back("/admin/servers/new", "Dieses Spiel gibt es im Panel nicht (mehr). Bitte neu wählen.")
+        return fail("/admin/servers/new", "Dieses Spiel gibt es im Panel nicht (mehr). Bitte neu wählen.")
     advanced = {"ports", "limits", "owner", "image"} | {f.env for f in g["advanced"]}
     g["advanced_error"] = bool(advanced & set(errors))
     return render(request, "admin_server_new.html", status=status, reason=None, error=panel_error, tiles=[], guided=g,
@@ -692,11 +696,11 @@ async def create_guided(request: Request, owner, form):
     try:
         g = await guided_context(egg_id, str(form.get("node", "")), form)
     except AdminKeyMissing:
-        return back("/admin/servers/new", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail("/admin/servers/new", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except PteroError as exc:
-        return back("/admin/servers/new", i18n.t("{panel} antwortet nicht wie erwartet: {grund}", grund=str(exc)))
+        return fail("/admin/servers/new", i18n.t("{panel} antwortet nicht wie erwartet: {grund}", grund=str(exc)))
     if g is None:
-        return back("/admin/servers/new", "Dieses Spiel gibt es im Panel nicht (mehr). Bitte neu wählen.")
+        return fail("/admin/servers/new", "Dieses Spiel gibt es im Panel nicht (mehr). Bitte neu wählen.")
     errors: dict[str, str] = {}
     name = clean_text(form.get("name", ""), 191)
     if not name:
@@ -752,7 +756,7 @@ async def create_guided(request: Request, owner, form):
     try:
         ident = await c.create_server(spec)
     except AdminKeyMissing:
-        return back("/admin/servers/new", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail("/admin/servers/new", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except PteroError as exc:
         audit.record("server.admin.create", result="error", user_id=owner.id, username=owner.username,
                      ip=ip_of(request), detail={"name": name, "fehler": str(exc)[:300]})
@@ -811,13 +815,13 @@ async def create_expert(request: Request, owner, form):
                 "allocation": allocation, "additional": additional, "start": form.get("start") == "1"}
         ident = await c.create_server(spec)
     except AdminKeyMissing:
-        return back(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except ValueError as exc:
-        return back(target, str(exc))
+        return fail(target, str(exc))
     except PteroError as exc:
         audit.record("server.admin.create", result="error", user_id=owner.id, username=owner.username,
                      ip=ip_of(request), detail={"name": form.get("name"), "fehler": str(exc)[:300]})
-        return back(target, i18n.t("Das Panel hat den Server nicht angelegt: {grund}", grund=str(exc)))
+        return fail(target, i18n.t("Das Panel hat den Server nicht angelegt: {grund}", grund=str(exc)))
     audit.record("server.admin.create", user_id=owner.id, username=owner.username, ip=ip_of(request), server=ident or None,
                  detail={"name": name, "node": node, "egg": egg_info["name"], "port": free[allocation]["port"],
                          "ram": limits.get("memory"), "speicher": limits.get("disk"), "cpu": limits.get("cpu")})
@@ -845,7 +849,7 @@ async def admin_eggs_refresh(request: Request):
     require_owner(request)
     await check_csrf(request)
     if not await eggcatalog.catalog.refresh():
-        return back("/admin/eggs", "Die Liste wurde gerade erst neu geladen. Bitte in ein paar Minuten noch einmal.")
+        return fail("/admin/eggs", "Die Liste wurde gerade erst neu geladen. Bitte in ein paar Minuten noch einmal.")
     client().forget_admin_cache("eggs")
     return back("/admin/eggs", "Liste neu geladen.")
 
@@ -866,9 +870,9 @@ async def admin_egg_view(request: Request, repo: str = "", path: str = ""):
         entry = catalog_entry(repo, path)
         info = eggcatalog.summary(await eggcatalog.download(entry.repo, entry.path))
     except ValueError as exc:
-        return back("/admin/eggs", str(exc))
+        return fail("/admin/eggs", str(exc))
     except httpx.HTTPError:
-        return back("/admin/eggs", "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
+        return fail("/admin/eggs", "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
     c = client()
     existing, nests = [], []
     if settings.admin_key:
@@ -891,9 +895,9 @@ async def admin_egg_download(request: Request, repo: str = "", path: str = ""):
         data = await eggcatalog.download(entry.repo, entry.path)
         eggcatalog.summary(data)
     except ValueError as exc:
-        return back("/admin/eggs", str(exc))
+        return fail("/admin/eggs", str(exc))
     except httpx.HTTPError:
-        return back("/admin/eggs", "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
+        return fail("/admin/eggs", "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
     audit.record("egg.download", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"quelle": f"{entry.repo}/{entry.path}"})
     name = entry.path.rpartition("/")[2]
@@ -916,15 +920,15 @@ async def admin_egg_import(request: Request, repo: str = Form(""), path: str = F
         data = await eggcatalog.download(entry.repo, file)
         egg = await c.import_egg(data, nest)
     except ValueError as exc:
-        return back(target, str(exc))
+        return fail(target, str(exc))
     except httpx.HTTPError:
-        return back(target, "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
+        return fail(target, "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.")
     except AdminKeyMissing:
-        return back(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except PteroError as exc:
         audit.record("egg.import", result="error", user_id=owner.id, username=owner.username, ip=ip_of(request),
                      detail={"quelle": f"{entry.repo}/{file}", "fehler": str(exc)[:300]})
-        return back(target, i18n.t("Das Panel hat das Spiel nicht übernommen: {grund}", grund=str(exc)))
+        return fail(target, i18n.t("Das Panel hat das Spiel nicht übernommen: {grund}", grund=str(exc)))
     audit.record("egg.import", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"quelle": f"{entry.repo}/{file}", "egg": egg["name"]})
     return back(f"/admin/servers/new?egg={quote(egg['id'])}" if egg["id"] else "/admin/servers/new",
@@ -956,7 +960,7 @@ async def admin_egg_upload(request: Request, file: UploadFile = File(...)):
     try:
         info = check_upload(data, filename)
     except ValueError as exc:
-        return back("/admin/eggs#eigene", str(exc))
+        return fail("/admin/eggs#eigene", str(exc))
     c = client()
     existing, nests = [], []
     try:
@@ -978,19 +982,19 @@ async def admin_egg_upload_import(request: Request, payload: str = Form(""), fil
     try:
         data = base64.b64decode(payload, validate=True)
     except binascii.Error:
-        return back("/admin/eggs#eigene", "Die Datei ist unterwegs verloren gegangen. Bitte noch einmal hochladen.")
+        return fail("/admin/eggs#eigene", "Die Datei ist unterwegs verloren gegangen. Bitte noch einmal hochladen.")
     try:
         info = check_upload(data, filename)          # checked again: the file came back with the form
     except ValueError as exc:
-        return back("/admin/eggs#eigene", str(exc))
+        return fail("/admin/eggs#eigene", str(exc))
     try:
         egg = await client().import_egg(data, nest)
     except AdminKeyMissing:
-        return back("/admin/eggs#eigene", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail("/admin/eggs#eigene", "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except PteroError as exc:
         audit.record("egg.import", result="error", user_id=owner.id, username=owner.username, ip=ip_of(request),
                      detail={"datei": filename, "eigene_datei": True, "fehler": str(exc)[:300]})
-        return back("/admin/eggs#eigene", i18n.t("Das Panel hat das Spiel nicht übernommen: {grund}", grund=str(exc)))
+        return fail("/admin/eggs#eigene", i18n.t("Das Panel hat das Spiel nicht übernommen: {grund}", grund=str(exc)))
     audit.record("egg.import", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"datei": filename, "eigene_datei": True, "egg": egg["name"] or info["name"]})
     return back(f"/admin/servers/new?egg={quote(egg['id'])}" if egg["id"] else "/admin/servers/new",
@@ -1049,13 +1053,13 @@ async def admin_ports_create(request: Request, node: str = Form(""), ip: str = F
         existing = {a["port"] for a in await client().node_allocations(node) if a["ip"] == address}
         port_list = [p for p in port_list if "-" in p or int(p) not in existing]
         if not port_list:
-            return back(done or target, "Diese Ports gibt es im Panel schon.")
+            return fail(done or target, "Diese Ports gibt es im Panel schon.")
     except AdminKeyMissing:
-        return back(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except ValueError as exc:
-        return back(target, str(exc))
+        return fail(target, str(exc))
     except PteroError as exc:
-        return back(target, str(exc))
+        return fail(target, str(exc))
     return await run_admin(request, owner, "node.ports.create", done or target, "Ports angelegt",
                            {"node": node, "ip": address, "alias": alias or None, "ports": port_list},
                            client().create_allocations(node, address, alias, port_list), done=done)
@@ -1072,12 +1076,12 @@ async def admin_ports_delete(request: Request, node: str = Form("")):
     try:
         current = {a["id"]: a for a in await c.node_allocations(node)}
     except AdminKeyMissing:
-        return back(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
+        return fail(target, "Für diese Funktion braucht Hatchtower einen Admin-Key mit Schreibrechten.")
     except PteroError as exc:
-        return back(target, str(exc))
+        return fail(target, str(exc))
     chosen = [current[a] for a in form.getlist("alloc") if a in current and not current[a]["assigned"]][:200]
     if not chosen:
-        return back(target, "Bitte freie Ports auswählen. Ports, die ein Server nutzt, lassen sich nicht löschen.")
+        return fail(target, "Bitte freie Ports auswählen. Ports, die ein Server nutzt, lassen sich nicht löschen.")
 
     async def delete_all():
         for a in chosen:

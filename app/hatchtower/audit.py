@@ -9,6 +9,9 @@ from . import db
 
 log = logging.getLogger("hatchtower.audit")
 
+RESULT_LABELS = {"ok": "erfolgreich", "error": "Fehler", "failed": "fehlgeschlagen", "blocked": "blockiert",
+                 "denied": "kein Recht"}
+
 ACTION_LABELS = {
     "login": "Anmeldung",
     "logout": "Abmeldung",

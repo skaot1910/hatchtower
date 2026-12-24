@@ -16,6 +16,7 @@
     {% if error %}<div class="alert" role="alert">{{ _(error) }}</div>{% endif %}
     <form method="post" action="/login" class="form">
       <input type="hidden" name="prelogin" value="{{ prelogin }}">
+      {% if next != "/" %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <label>{{ _("Benutzername") }}
         <input name="username" autocomplete="username" required autofocus maxlength="64">
       </label>

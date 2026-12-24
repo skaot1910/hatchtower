@@ -204,8 +204,8 @@ Open the address from the installer. A wizard guides you through:
 6. **Options** – mode, player address, time zone, default view
 7. **Legal pages** (optional) – templates for imprint and privacy policy
 
-> **Mode:** "Read only" changes nothing in the panel – good for trying it out. "Read and control" is needed for
-> start/stop, files and creating servers; it is preselected when an admin key is stored. Change it any time under
+> **Mode:** "Read and control" is recommended and preselected: start/stop, files and creating servers need it.
+> "Read only" changes nothing in the panel – good for trying it out. Change it any time under
 > **System → Panel → Mode**.
 
 <img src="docs/screenshots/connection-wizard.png" alt="The connection wizard explains how to get the API key" width="80%">
@@ -253,7 +253,8 @@ Every permission is checked on the server for every request – hiding a button 
 ## 9. Backups
 
 1. **Backup target** (owners only): a drive under `/mnt`, `/media` or `/srv`, or an **SMB share**.
-2. **Backup job**: what (whole server or folders), where and when (manually or on a schedule).
+2. **Backup job**: what (whole server or folders), where and when (manually or on a schedule; every night and the
+   last 7 are suggested).
    Optionally the server is stopped first and restarted afterwards, or a save command is sent first.
 3. Each run writes **one ZIP per server**, verified right after writing. A list inside the ZIP
    (`HATCHTOWER-PATHS.txt`) shows where each file came from.
@@ -316,7 +317,7 @@ Then delete the Hatchtower API keys in your panel. Backups on your backup drive 
 | Something broke after an update | **System → Updates → Back to the previous version** or `hatchtower rollback` |
 | API key rejected (401/403) | Right key in the right field? Hatchtower IP in **Allowed IPs**? Repair under **System → Panel** |
 | Console, files or backups don't work | Hatchtower cannot reach **Wings** (port `8080`) – check firewalls |
-| Start/Stop buttons missing | Read-only mode or missing permission |
+| Start/Stop buttons missing | "Read only" mode (the overview says so at the top) or missing permission |
 | Backup target not writable | Run the `chown` command from the message on the **Proxmox host** |
 | Forgot owner password | `hatchtower reset-password` |
 | Anything else | `hatchtower selftest`, `journalctl -u hatchtower -f` |

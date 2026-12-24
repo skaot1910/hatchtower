@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 from . import (audit, automation, db, i18n, retention, setup)
 from .permissions import (UserContext)
 from .views import fmt_dt
-from .main import app, back, check_csrf, current_user, deny, ip_of, render, server_names, settings
+from .main import app, back, check_csrf, current_user, deny, fail, ip_of, render, server_names, settings
 
 
 def require_automation(request: Request) -> tuple[UserContext, dict[str, str]]:
@@ -82,7 +82,9 @@ async def admin_automation(request: Request):
              and (not flt["server"] or x["s"]["identifier"] == flt["server"])
              and (not flt["action"] or x["s"]["action"] == flt["action"])
              and (not flt["state"] or bool(x["s"]["enabled"]) == (flt["state"] == "on"))]
+    picked = {"identifier": flt["server"], "name": names[flt["server"]]} if flt["server"] in names else None
     return render_automation(request, "/admin/automation", schedules=shown, schedules_total=len(sched_view),
+                             from_server=picked,
                              filter={**flt, "active": any(flt.values())},
                              filter_servers=sorted({(x["s"]["identifier"], x["server"]) for x in sched_view},
                                                    key=lambda kv: kv[1].casefold()),
@@ -104,15 +106,19 @@ def render_schedule_form(request: Request, user: UserContext, names: dict, value
                              durations={m: automation.duration_text(m) for m in automation.DURATIONS})
 
 
-SCHEDULE_DEFAULTS = {"name": "", "identifier": "", "action": "start", "repeat": "weekly", "date": "", "time": "05:00",
+SCHEDULE_DEFAULTS = {"name": "", "identifier": "", "action": "restart", "repeat": "weekly", "date": "", "time": "05:00",
                      "command": "", "duration": 60, "weekdays": "0123456", "only_if_running": True,
                      "warn_minutes": "", "warn_command": ""}
 
 
 @app.get("/admin/automation/new", response_class=HTMLResponse)
-async def admin_automation_new(request: Request):
+async def admin_automation_new(request: Request, server: str = ""):
+    """?server= (tab on the server page) fills in that server and a nightly restart."""
     user, names = require_automation(request)
-    return render_schedule_form(request, user, names, SCHEDULE_DEFAULTS)
+    values = dict(SCHEDULE_DEFAULTS)
+    if server in names:
+        values |= {"identifier": server, "name": i18n.t("Nächtlicher Neustart")}
+    return render_schedule_form(request, user, names, values)
 
 
 @app.get("/admin/automation/schedules/{sched_id}/edit", response_class=HTMLResponse)
@@ -120,7 +126,7 @@ async def admin_schedule_edit(request: Request, sched_id: int):
     user, names = require_automation(request)
     row = own_schedule(request, user, sched_id)
     if row is None or row["identifier"] not in names:
-        return back("/admin/automation", "Diesen Zeitplan gibt es nicht mehr.")
+        return fail("/admin/automation", "Diesen Zeitplan gibt es nicht mehr.")
     run_at = row["run_at"] or ""
     values = {"name": row["name"], "identifier": row["identifier"], "action": row["action"],
               "repeat": "once" if run_at else "weekly", "date": run_at[:10], "time": run_at[11:16] or row["time"],
@@ -303,7 +309,7 @@ async def admin_schedule_create(request: Request):
     await check_csrf(request)
     v, problems = parse_schedule_form(owner, known, await request.form())
     if problems:
-        return back("/admin/automation/new", problems_text(problems))
+        return fail("/admin/automation/new", problems_text(problems))
     with db.connect() as con:
         con.execute(
             f"INSERT INTO schedules ({', '.join(SCHEDULE_COLUMNS)}, enabled, created_by, created_at)"
@@ -325,10 +331,10 @@ async def admin_schedule_update(request: Request, sched_id: int):
     await check_csrf(request)
     row = own_schedule(request, owner, sched_id)
     if row is None:
-        return back("/admin/automation", "Diesen Zeitplan gibt es nicht mehr.")
+        return fail("/admin/automation", "Diesen Zeitplan gibt es nicht mehr.")
     v, problems = parse_schedule_form(owner, known, await request.form())
     if problems:
-        return back(f"/admin/automation/schedules/{sched_id}/edit", problems_text(problems))
+        return fail(f"/admin/automation/schedules/{sched_id}/edit", problems_text(problems))
     changed = {k: v[k] for k in SCHEDULE_COLUMNS if v[k] != row[k]}
     if not changed:
         return back("/admin/automation", "Nichts geändert")

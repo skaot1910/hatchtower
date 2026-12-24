@@ -1,0 +1,28 @@
+{# Tabs of a server. On its own page (active="") they switch the sections (startServerTabs in layout.js; without
+   JavaScript they jump to them), files, backups, schedules and settings are pages of their own. #}
+{% macro tabs(server, user, active="") %}
+{% set base = "/servers/" ~ server.identifier %}
+{% macro section(key, label) %}<a href="{{ base if active else "" }}#{{ key }}"{% if not active %} data-tab-link="{{ key }}"{% endif %}>{{ label }}</a>{% endmacro %}
+{% macro page(key, href, label) %}<a href="{{ href }}"{% if active == key %} class="active" aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
+<nav class="subnav server-tabs"{% if not active %} id="server-tabs"{% endif %} aria-label="{{ _("Bereiche des Servers") }}">
+  {{ section("uebersicht", _("Übersicht")) }}
+  {% if server.can_console %}{{ section("konsole", _("Konsole")) }}{% endif %}
+  {% if server.can_archive %}{{ section("log-archiv", _("Konsolen-Archiv")) }}{% endif %}
+  {% if server.can_files %}{{ page("files", base ~ "/files", _("Dateien")) }}{% endif %}
+  {% if user.can(server.identifier, "backups.view") %}{{ page("backups", "/admin/backups?jserver=" ~ server.identifier, _("Backups")) }}{% endif %}
+  {% if user.can(server.identifier, "automation.manage") %}{{ page("schedules", "/admin/automation?server=" ~ server.identifier, _("Zeitpläne")) }}{% endif %}
+  {% if server.can_players %}{{ section("spieler", _("Spieler")) }}{% endif %}
+  {% if server.can_log %}{{ section("protokoll", _("Protokoll")) }}{% endif %}
+  {% if server.can_manage or server.can_admin %}{{ page("settings", base ~ ("/settings" if server.can_manage else "/admin"), _("Einstellungen")) }}{% endif %}
+</nav>
+{% endmacro %}
+
+{# The two halves of the settings: what only Hatchtower stores, and what is changed in the panel #}
+{% macro settings_switch(server, current) %}
+{% if server.can_manage and server.can_admin %}
+<div class="view-toggle" role="group" aria-label="{{ _("Einstellungen") }}">
+  <a href="/servers/{{ server.identifier }}/settings"{% if current == "settings" %} class="is-current" aria-current="page"{% endif %}>{{ _("Verwalten") }}</a>
+  <a href="/servers/{{ server.identifier }}/admin"{% if current == "admin" %} class="is-current" aria-current="page"{% endif %}>{{ _("Panel-Einstellungen") }}</a>
+</div>
+{% endif %}
+{% endmacro %}

@@ -22,7 +22,7 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 
 from .config import Settings
-from .i18n import panel_name, t, untranslated
+from .i18n import Msg, panel_name, t, untranslated
 
 log = logging.getLogger("hatchtower.ptero")
 
@@ -44,6 +44,18 @@ class PteroError(RuntimeError):
 def fail(text: str, status: int | None = None, **values) -> PteroError:
     """PteroError with a translated text for the user and the German one for logs."""
     return PteroError(t(text, **values), status, untranslated(text, **values))
+
+
+def unreachable(exc: Exception, wings: bool = False) -> PteroError:
+    """Panel or Wings does not answer: a plain sentence for the user, the kind of error only in the log."""
+    late = isinstance(exc, (httpx.TimeoutException, TimeoutError))
+    if wings:
+        text = "Wings antwortet nicht rechtzeitig" if late else "Wings ist nicht erreichbar"
+    else:
+        text = "{panel} antwortet nicht rechtzeitig" if late else "{panel} ist nicht erreichbar"
+    error = PteroError(t(text), None, f"{untranslated(text)} ({exc.__class__.__name__})")
+    error.text = Msg(text)          # for places that show it later, in the language of whoever looks at it
+    return error
 
 
 def response_error(response: httpx.Response, source: str | None = None) -> PteroError:
@@ -130,7 +142,7 @@ class PteroClient:
                     method, path, params=params, headers=headers, json=json_body, content=content
                 )
             except httpx.HTTPError as exc:
-                raise fail("{panel} nicht erreichbar: {grund}", grund=exc.__class__.__name__) from exc
+                raise unreachable(exc) from exc
             limit, remaining = response.headers.get("x-ratelimit-limit", ""), response.headers.get("x-ratelimit-remaining", "")
             # Some routes have a limit of their own (Pterodactyl and Pelican: 5 per minute for /websocket);
             # it says nothing about the general limit the rest of Hatchtower shares
@@ -346,7 +358,7 @@ class PteroClient:
                     files=[("files", (name, fileobj, "application/octet-stream")) for name, fileobj in files],
                 )
             except httpx.HTTPError as exc:
-                raise fail("Wings nicht erreichbar: {grund}", grund=exc.__class__.__name__) from exc
+                raise unreachable(exc, wings=True) from exc
         if response.status_code >= 400:
             raise response_error(response)
 
@@ -638,7 +650,7 @@ class PteroClient:
             response = await http.send(request, stream=True)
         except httpx.HTTPError as exc:
             await http.aclose()
-            raise fail("Wings nicht erreichbar: {grund}", grund=exc.__class__.__name__) from exc
+            raise unreachable(exc, wings=True) from exc
         if response.status_code >= 400 and response.status_code != 416:
             # keep Wings' own reason (e.g. "backup not found" vs. a used link), it tells what went wrong
             try:
@@ -660,7 +672,7 @@ class PteroClient:
                 async for chunk in response.aiter_bytes(65536):
                     yield chunk
             except httpx.HTTPError as exc:
-                raise fail("Wings nicht erreichbar: {grund}", grund=exc.__class__.__name__) from exc
+                raise unreachable(exc, wings=True) from exc
             finally:
                 await response.aclose()
                 await http.aclose()
@@ -681,7 +693,7 @@ class PteroClient:
                     async for chunk in response.aiter_bytes(65536):
                         yield chunk
         except httpx.HTTPError as exc:
-            raise fail("Wings nicht erreichbar: {grund}", grund=exc.__class__.__name__) from exc
+            raise unreachable(exc, wings=True) from exc
 
 
 def _error_text(response: httpx.Response, source: str | None = None, translate=None) -> str:

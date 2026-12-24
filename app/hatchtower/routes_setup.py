@@ -11,11 +11,11 @@ from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import (audit, db, diagnose, i18n, legal, security, setup)
-from .config import format_proxies, parse_proxies
+from .config import DB_KEYS, format_proxies, parse_proxies
 from .panels import PANELS
 from .ptero import PteroError
 from .views import fmt_dt
-from .main import (VIEW_MODES, app, apply_connection, back, check_csrf, current_user, deny, ip_of, is_https, render,
+from .main import (VIEW_MODES, app, apply_connection, back, check_csrf, current_user, deny, fail, ip_of, is_https, render,
                    require_owner, settings, throttle, vault)
 
 
@@ -61,6 +61,8 @@ def connection_context(step: str | None, draft: dict | None = None) -> dict:
         # without a panel address yet: the address towards the internet, right for most home networks
         "manager_ip": setup.manager_ip_towards(url) if url else next(iter(setup.own_addresses()), None),
         "mode": settings.manager_mode, "public_host": db.get_setting("public_host"),
+        # the wizard recommends something only as long as nothing was chosen; after that it shows what is stored
+        "first_options": not db.get_setting(DB_KEYS["mode"]), "default_view": db.get_setting("default_view") or "full",
         "trusted_proxies": format_proxies(settings.trusted_proxies), "timezone": settings.timezone,
         "timezones": setup.timezone_choices(),
         "nodes": report.nodes if report else [], "report": report, "draft": draft,
@@ -115,7 +117,7 @@ async def setup_page(request: Request, step: str = ""):
         if draft is None and step != "panel" and not settings.configured:
             # the entries live only in memory: after 30 minutes or a restart they are gone, start over visibly
             setup.draft_start(user.id, settings, vault)
-            return back("/setup?step=panel", "Deine Angaben im Assistenten sind verfallen (nach 30 Minuten ohne "
+            return fail("/setup?step=panel", "Deine Angaben im Assistenten sind verfallen (nach 30 Minuten ohne "
                                              "Eingabe oder einem Neustart von Hatchtower). Bitte trag sie noch einmal ein.")
         draft = draft or setup.draft_start(user.id, settings, vault)
         panel = PANELS[draft["panel_type"]]
@@ -233,7 +235,7 @@ async def connection_check(request: Request, step: str = Form("review"), panel_t
     elif step == "nodes":
         overrides, problem = parse_overrides(await request.form())
         if problem:
-            return back("/setup?step=nodes", problem)
+            return fail("/setup?step=nodes", problem)
         values = {"node_overrides": overrides}
     else:
         step = "review"
@@ -268,15 +270,15 @@ async def connection_save(request: Request, confirm: str = Form("")):
     await check_csrf(request)
     draft = setup.draft_get(owner.id)
     if draft is None:
-        return back("/setup?step=panel", "Die Eingaben sind abgelaufen (nach 30 Minuten oder einem Neustart). "
+        return fail("/setup?step=panel", "Die Eingaben sind abgelaufen (nach 30 Minuten oder einem Neustart). "
                                          "Bitte noch einmal eingeben, gespeichert wurde nichts.")
     report = draft["report"]
     if report is None or draft["checked_version"] != draft["version"]:
-        return back("/setup?step=review", "Bitte zuerst prüfen. Gespeichert wurde nichts.")
+        return fail("/setup?step=review", "Bitte zuerst prüfen. Gespeichert wurde nichts.")
     if not report.ok_to_save:
-        return back("/setup?step=review", "Es gibt noch Fehler. Gespeichert wurde nichts.")
+        return fail("/setup?step=review", "Es gibt noch Fehler. Gespeichert wurde nichts.")
     if confirm != "1":
-        return back("/setup?step=review", "Bitte bestätige, dass die Zugangsdaten gespeichert werden sollen. "
+        return fail("/setup?step=review", "Bitte bestätige, dass die Zugangsdaten gespeichert werden sollen. "
                                           "Gespeichert wurde nichts.")
     cand = setup.draft_candidate(draft, vault)
     url = setup.normalize_url(cand.url) or cand.url
@@ -327,10 +329,14 @@ async def connection_wizard(request: Request):
     return RedirectResponse("/setup?step=panel", status_code=303)
 
 
-def connection_back(target: str, message: str) -> RedirectResponse:
+def connection_back(target: str, message: str, error: bool = False) -> RedirectResponse:
     if not target.startswith(("/setup", "/admin/connection")):
         target = "/admin/connection"
-    return back(target, message)
+    return back(target, message, error)
+
+
+def connection_fail(target: str, message: str) -> RedirectResponse:
+    return connection_back(target, message, error=True)
 
 
 @app.post("/admin/connection/panel")
@@ -341,21 +347,21 @@ async def connection_panel(request: Request, panel_url: str = Form(""), panel_ty
     panel = PANELS.get(panel_type) or settings.panel
     url = setup.normalize_url(panel_url)
     if url is None:
-        return connection_back(next, "Bitte die Panel-Adresse vollständig angeben, z. B. https://panel.example.de")
+        return connection_fail(next, "Bitte die Panel-Adresse vollständig angeben, z. B. https://panel.example.de")
     # Beim Wechsel des Panels passt der gespeicherte Key nicht mehr, und an einen anderen Host geht er nie
     keep = panel.key == settings.panel_type and setup.same_origin_for_keys(settings.pterodactyl_url, url)
     key = app_key.strip() or (settings.app_key if keep else "")
     key_label = "API-Key" if panel.single_key else "Application-Key"
     if not key:
-        return connection_back(next, "Bitte den API-Key eintragen" if panel.single_key
+        return connection_fail(next, "Bitte den API-Key eintragen" if panel.single_key
                                else "Bitte den Application-API-Key eintragen")
     problem = setup.key_problem(key, panel.app_prefix)
     if problem:
-        return connection_back(next, problem)
+        return connection_fail(next, problem)
     try:
         result = await setup.test_panel(settings, panel.key, url, key)
     except PteroError as exc:
-        return connection_back(next, i18n.t("Verbindung fehlgeschlagen: {grund}",
+        return connection_fail(next, i18n.t("Verbindung fehlgeschlagen: {grund}",
                                             grund=setup.explain(exc, key_label, panel.name)))
     values = {"panel_type": panel.key, "panel_url": url, "app_key": key}
     if panel.single_key:
@@ -381,12 +387,12 @@ async def connection_client(request: Request, client_key: str = Form(""), next: 
                                i18n.t("{panel} braucht nur einen API-Key, der ist schon gespeichert"))
     key = client_key.strip() or settings.client_key
     if not key:
-        return connection_back(next, "Bitte den Client-API-Key eintragen")
+        return connection_fail(next, "Bitte den Client-API-Key eintragen")
     problem = setup.key_problem(key, settings.panel.client_prefix)
     if problem:
-        return connection_back(next, problem)
+        return connection_fail(next, problem)
     if not settings.pterodactyl_url:
-        return connection_back(next, "Bitte zuerst die Panel-Adresse speichern")
+        return connection_fail(next, "Bitte zuerst die Panel-Adresse speichern")
     try:
         count = await setup.test_client(settings, key)
     except PteroError as exc:
@@ -394,7 +400,7 @@ async def connection_client(request: Request, client_key: str = Form(""), next: 
         ip = setup.manager_ip_towards(settings.pterodactyl_url)
         if exc.status == 403 and ip:
             hint += i18n.t(". Trage beim Key als Allowed IP {ip} ein", ip=ip)
-        return connection_back(next, i18n.t("Client-Key abgelehnt: {grund}", grund=hint))
+        return connection_fail(next, i18n.t("Client-Key abgelehnt: {grund}", grund=hint))
     setup.save_values({"client_key": key}, vault, owner.id)
     await apply_connection()
     audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
@@ -408,7 +414,7 @@ async def connection_nodes(request: Request, next: str = Form("/admin/connection
     await check_csrf(request)
     overrides, problem = parse_overrides(await request.form())
     if problem:
-        return connection_back(next, problem)
+        return connection_fail(next, problem)
     setup.save_values({"node_overrides": overrides}, vault, owner.id)
     await apply_connection()
     audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
@@ -429,17 +435,17 @@ async def connection_options(request: Request, mode: str = Form("read-only"), pu
     if trusted_proxies is not None:
         problem = proxies_problem(trusted_proxies)
         if problem:
-            return connection_back(next, problem)
+            return connection_fail(next, problem)
         values["trusted_proxies"] = detail["proxy"] = trusted_proxies.strip()
     if timezone_ is not None:
         if not setup.valid_timezone(timezone_.strip()):
-            return connection_back(next, "Bitte eine Zeitzone aus der Liste wählen")
+            return connection_fail(next, "Bitte eine Zeitzone aus der Liste wählen")
         values["timezone"] = detail["zeitzone"] = timezone_.strip()
     host = None
     if public_host is not None:
         host, problem = clean_public_host(public_host)
         if problem:
-            return connection_back(next, problem)
+            return connection_fail(next, problem)
         detail["public_host"] = host
     setup.save_values(values, vault, owner.id)
     if host is not None:

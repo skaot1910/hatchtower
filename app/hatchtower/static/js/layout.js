@@ -5,26 +5,99 @@
   var tr = H.tr;
 
   // ---- Kopieren -------------------------------------------------------------
+  // Values (.copyable) are copied by clicking them or the button next to them; data-copy-button may carry its own text
+  function copyText(text, done) {
+    function fallback() {               // plain http (typical at home): no clipboard API
+      var area = document.createElement("textarea");
+      var focused = document.activeElement;
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.className = "copy-area";
+      document.body.appendChild(area);
+      area.select();
+      area.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { /* not allowed: the message below says so */ }
+      area.remove();
+      if (focused && focused.focus) focused.focus({ preventScroll: true });
+      done(ok);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else fallback();
+  }
   document.addEventListener("click", function (ev) {
-    var el = ev.target.closest(".copyable");
-    if (!el) return;
-    var text = el.dataset.copy || el.textContent.trim();
+    var btn = ev.target.closest("[data-copy-button]");
+    var el = btn ? btn.parentNode.querySelector(".copyable") : ev.target.closest(".copyable");
+    if (!btn && !el) return;
+    var text = (btn && btn.dataset.copyButton) || (el && (el.dataset.copy || el.textContent.trim()));
     if (!text || text === "–") return;
-    var done = function () {
+    copyText(text, function (ok) {
+      H.toast(ok ? tr("Kopiert: {text}", { text: text.length > 60 ? text.slice(0, 60) + "…" : text })
+                 : tr("Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn von Hand."), ok);
+      if (!ok || !el) return;
       el.classList.add("copied");
       setTimeout(function () { el.classList.remove("copied"); }, 900);
-    };
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(done);
-    } else {
-      var range = document.createRange();
-      range.selectNodeContents(el);
-      var sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-      try { document.execCommand("copy"); done(); } catch (e) { /* Auswahl bleibt markiert */ }
-    }
+    });
   });
+
+  // ---- Entries survive an error -----------------------------------------------
+  // A refused form comes back as a fresh page with a red message (err=). Until then its entries wait in this tab's
+  // sessionStorage; passwords, keys, files and hidden fields are never kept. Runs before the other start functions,
+  // so they see the restored values.
+  var KEPT = "hatchtower.form";
+  function sameForms(action) {
+    return Array.prototype.filter.call(document.forms, function (f) { return f.getAttribute("action") === action; });
+  }
+  function keepable(el) {
+    return el.name && !/pass|key|secret|token|csrf/i.test(el.name)
+      && ["hidden", "password", "file", "submit", "button", "fieldset"].indexOf(el.type) < 0;
+  }
+  function restoreForm(form, fields) {
+    var seen = {};
+    fields.forEach(function (x) {
+      var same = Array.prototype.filter.call(form.elements, function (el) { return keepable(el) && el.name === x.n && el.type === x.t; });
+      if (x.t === "checkbox" || x.t === "radio") {
+        same.forEach(function (el) { if (el.value === x.v) el.checked = x.c; });
+      } else {
+        var i = seen[x.n] = (seen[x.n] === undefined ? 0 : seen[x.n] + 1);
+        if (same[i]) same[i].value = x.v;
+      }
+    });
+    for (var box = form.closest("details"); box; box = box.parentNode.closest("details")) box.open = true;
+  }
+  function startFormMemory() {
+    var kept = null;
+    try { kept = JSON.parse(sessionStorage.getItem(KEPT)); sessionStorage.removeItem(KEPT); } catch (e) { /* no storage: nothing kept */ }
+    if (kept && document.querySelector("[data-flash-error]")) {
+      var form = sameForms(kept.action)[kept.index];
+      if (form) restoreForm(form, kept.fields);
+    }
+    document.addEventListener("submit", function (ev) {
+      var f = ev.target;
+      var action = f.getAttribute("action");
+      if (ev.defaultPrevented || f.getAttribute("method") !== "post" || !f.querySelector("input[name=csrf]")) return;
+      var fields = Array.prototype.filter.call(f.elements, function (el) { return keepable(el) && !el.disabled; })
+        .map(function (el) { return { n: el.name, t: el.type, v: el.value, c: !!el.checked }; });
+      if (!fields.length) return;
+      try { sessionStorage.setItem(KEPT, JSON.stringify({ action: action, index: sameForms(action).indexOf(f), fields: fields })); }
+      catch (e) { /* storage off or full: the form is empty after an error, as before */ }
+    });
+  }
+
+  // ---- Glossary "?": only one open, closes with Esc or a click elsewhere ---------
+  function startGlossary() {
+    function close(except) {
+      document.querySelectorAll("details.glossary[open]").forEach(function (d) { if (d !== except) d.open = false; });
+    }
+    document.addEventListener("click", function (ev) { close(ev.target.closest("details.glossary")); });
+    document.addEventListener("keydown", function (ev) {
+      var open = ev.key === "Escape" && document.querySelector("details.glossary[open]");
+      if (!open) return;
+      open.open = false;
+      open.querySelector("summary").focus();
+    });
+  }
 
   // ---- Bestätigungen --------------------------------------------------------
   document.addEventListener("submit", function (ev) {
@@ -261,5 +334,5 @@
   }
 
 
-  H.checkDesktopMode = checkDesktopMode; H.startMenu = startMenu; H.startServerTabs = startServerTabs; H.startPresenceTab = startPresenceTab; H.startThemeSwitch = startThemeSwitch; H.startAccountMenu = startAccountMenu; H.startViewToggle = startViewToggle; H.startAnnouncements = startAnnouncements; H.startTopbarHeight = startTopbarHeight; H.startCopyFields = startCopyFields; H.startServiceWorker = startServiceWorker; H.startStandaloneLoginFix = startStandaloneLoginFix;
+  H.startFormMemory = startFormMemory; H.startGlossary = startGlossary; H.checkDesktopMode = checkDesktopMode; H.startMenu = startMenu; H.startServerTabs = startServerTabs; H.startPresenceTab = startPresenceTab; H.startThemeSwitch = startThemeSwitch; H.startAccountMenu = startAccountMenu; H.startViewToggle = startViewToggle; H.startAnnouncements = startAnnouncements; H.startTopbarHeight = startTopbarHeight; H.startCopyFields = startCopyFields; H.startServiceWorker = startServiceWorker; H.startStandaloneLoginFix = startStandaloneLoginFix;
 })(window.Hatchtower);

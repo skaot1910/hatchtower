@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% import "_icons.html" as ic %}
 {% import "_card.html" as c %}
+{% import "_server_tabs.html" as st with context %}
 {% block title %}{{ server.name }} · {{ brand.name }}{% endblock %}
 {% block content %}
 <a class="backlink" href="/">{{ _("← Übersicht") }}</a>
-<div id="server-detail" data-ident="{{ server.identifier }}" data-live="1">
+{% include "_readonly.html" %}
+<div id="server-detail" data-ident="{{ server.identifier }}" data-live="1" data-install="{{ server.install_state or '' }}">
 <div class="server-head card">
   {{ c.logo(server, "logo-lg") }}
   <div class="server-head-main">
@@ -13,7 +15,7 @@
     {% if server.tags %}<div class="tags">{% for t in server.tags %}<span class="tag">#{{ t }}</span>{% endfor %}</div>{% endif %}{% endif %}
     <div class="actions">
       <button type="button" class="chip chip-fav" data-fav="{{ server.identifier }}" aria-pressed="{{ 'true' if server.favorite else 'false' }}" title="{{ _("Als Favorit oben anheften") }}" aria-label="{{ _("Als Favorit oben anheften") }}">{{ ic.icon("star") }}</button>
-      {% if server.can_files %}<a class="chip" href="/servers/{{ server.identifier }}/files">{{ _("Dateien") }}</a>{% endif %}
+      {% if simple_view and server.can_files %}<a class="chip" href="/servers/{{ server.identifier }}/files">{{ _("Dateien") }}</a>{% endif %}
       {% if savegame.job and savegame.can_fetch %}
         {% if savegame.active %}<span class="chip chip-ghost" aria-disabled="true">{{ _("Spielstand wird gerade geladen …") }}</span>
         {% elif savegame.problems %}<span class="chip chip-ghost" aria-disabled="true" title="{{ savegame.problems|join(", ") }}">{{ _("Spielstand herunterladen (stoppt den Server – dafür fehlen dir die Steuerrechte)") }}</span>
@@ -23,8 +25,8 @@
         {% if savegame.job %}<a class="chip chip-ghost" href="/admin/backups/jobs/{{ savegame.job.id }}?server={{ server.identifier }}#dateien">{{ _("Spielstand-Download einrichten") if not savegame.ready else _("Spielstand-Download bearbeiten") }}</a>
         {% else %}<form method="post" action="/servers/{{ server.identifier }}/savegame" class="inline-chip"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="chip chip-ghost" type="submit" title="{{ _("Legt einen Direktdownload für den Spielstand dieses Servers an. Danach wählst du den Ordner aus, und Spieler mit dem Recht „Direktdownload“ sehen hier den Knopf „Spielstand herunterladen“.") }}">{{ _("Spielstand-Download einrichten") }}</button></form>{% endif %}
       {% endif %}
-      {% if server.can_manage %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/settings">{{ _("Verwalten") }}</a>{% endif %}
-      {% if server.can_admin %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/admin">{{ _("Panel-Einstellungen") }}</a>{% endif %}
+      {% if simple_view and server.can_manage %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/settings">{{ _("Verwalten") }}</a>{% endif %}
+      {% if simple_view and server.can_admin %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/admin">{{ _("Panel-Einstellungen") }}</a>{% endif %}
       {% if not view_locked %}{{ c.scope_toggle(simple_view, "/servers/" ~ server.identifier) }}{% endif %}
     </div>
   </div>
@@ -57,9 +59,10 @@
   <h3 class="check-area">{{ _("Nächste Schritte") }}</h3>
   <ul class="next-steps small">
     {% if welcome.owner %}<li><a href="/admin/users/new">{{ _("Freunde einladen,") }}</a> {{ _("die den Server selbst starten und neu starten dürfen. Zum reinen Mitspielen reicht die Adresse oben.") }}</li>
-    <li><a href="/admin/backups">{{ _("Backups einrichten,") }}</a> {{ _("damit die Welt nicht verloren geht.") }}</li>{% endif %}
+    <li><a href="/admin/backups/new?server={{ server.identifier }}">{{ _("Backups einrichten,") }}</a> {{ _("damit die Welt nicht verloren geht.") }}</li>{% endif %}
     {% if welcome.owner %}<li><a href="/admin/automation/crash">{{ _("Neustart nach Absturz einschalten") }}</a> {{ _("und Zeitpläne für tägliche Neustarts anlegen.") }}</li>{% endif %}
   </ul>
+  {% if welcome.can_close %}<form method="post" action="/admin/servers/{{ server.identifier }}/reviewed" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/servers/{{ server.identifier }}"><button class="btn btn-ghost btn-sm" type="submit">{{ _("Erledigt, nicht mehr zeigen") }}</button></form>{% endif %}
 </section>
 {% endif %}
 
@@ -71,14 +74,7 @@
   </div>
 </section>
 {% else %}
-{# Reiter: ohne JavaScript bleiben alle Bereiche untereinander sichtbar #}
-<nav class="subnav server-tabs" id="server-tabs" aria-label="{{ _("Bereiche des Servers") }}" hidden>
-  <a href="#uebersicht" data-tab-link="uebersicht">{{ _("Übersicht") }}</a>
-  {% if server.can_players %}<a href="#spieler" data-tab-link="spieler">{{ _("Spieler") }}</a>{% endif %}
-  {% if server.can_console %}<a href="#konsole" data-tab-link="konsole">{{ _("Konsole") }}</a>{% endif %}
-  {% if server.can_archive %}<a href="#log-archiv" data-tab-link="log-archiv">{{ _("Konsolen-Archiv") }}</a>{% endif %}
-  {% if server.can_log %}<a href="#protokoll" data-tab-link="protokoll">{{ _("Protokoll") }}</a>{% endif %}
-</nav>
+{{ st.tabs(server, user) }}
 <div class="two-col" id="uebersicht" data-tab="uebersicht">
   <section class="card">
     <h2 class="card-h">{{ _("Server") }}</h2>

@@ -207,8 +207,8 @@ Die Adresse aus dem Skript öffnen. Ein Assistent führt durch:
 6. **Optionen** – Modus, Adresse für Spieler, Zeitzone, Standardansicht
 7. **Rechtliches** (optional) – Vorlagen für Impressum und Datenschutzerklärung
 
-> **Modus:** „Nur lesen“ ändert nichts im Panel – gut zum Ausprobieren. „Lesen und steuern“ braucht es für
-> Start/Stopp, Dateien und das Anlegen von Servern; mit Admin-Key ist es vorausgewählt. Jederzeit änderbar unter
+> **Modus:** „Lesen und steuern“ ist empfohlen und vorausgewählt: Start/Stopp, Dateien und das Anlegen von Servern
+> brauchen es. „Nur lesen“ ändert nichts im Panel – gut zum Ausprobieren. Jederzeit änderbar unter
 > **System → Panel → Modus**.
 
 <img src="docs/screenshots/connection-wizard.png" alt="Der Assistent erklärt, wie man den API-Key bekommt" width="80%">
@@ -256,7 +256,8 @@ Jedes Recht wird bei jeder Anfrage auf dem Server geprüft – ein ausgeblendete
 ## 9. Backups
 
 1. **Backup-Ziel** (nur Owner): ein Laufwerk unter `/mnt`, `/media` oder `/srv` oder eine **SMB-Freigabe**.
-2. **Backup-Job**: was (ganzer Server oder Ordner), wohin und wann (von Hand oder nach Zeitplan).
+2. **Backup-Job**: was (ganzer Server oder Ordner), wohin und wann (von Hand oder nach Zeitplan; vorgeschlagen
+   werden jede Nacht und die letzten 7).
    Auf Wunsch wird der Server vorher gestoppt und danach wieder gestartet oder vorher ein Speicherbefehl gesendet.
 3. Jeder Lauf schreibt **ein ZIP pro Server** und prüft es direkt danach. Eine Liste im ZIP
    (`HATCHTOWER-PATHS.txt`) zeigt, woher jede Datei stammt.
@@ -320,7 +321,7 @@ Danach die Hatchtower-API-Keys im Panel löschen. Backups auf dem Backup-Laufwer
 | Nach einem Update geht etwas nicht | **System → Updates → Zurück zur vorherigen Version** oder `hatchtower rollback` |
 | API-Key abgelehnt (401/403) | Richtiger Key im richtigen Feld? Hatchtower-IP bei **Allowed IPs**? Reparieren unter **System → Panel** |
 | Konsole, Dateien oder Backups gehen nicht | Hatchtower erreicht **Wings** nicht (Port `8080`) – Firewalls prüfen |
-| Start/Stopp-Knöpfe fehlen | Read-Only-Modus oder fehlendes Recht |
+| Start/Stopp-Knöpfe fehlen | Modus „Nur lesen“ (steht dann oben auf der Übersicht) oder fehlendes Recht |
 | Backup-Ziel nicht beschreibbar | Den `chown`-Befehl aus der Meldung auf dem **Proxmox-Host** ausführen |
 | Owner-Passwort vergessen | `hatchtower reset-password` |
 | Etwas anderes | `hatchtower selftest`, `journalctl -u hatchtower -f` |

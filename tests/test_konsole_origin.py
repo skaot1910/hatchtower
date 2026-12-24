@@ -91,7 +91,7 @@ def test_nichts_passt_endgueltiger_fehler_mit_hinweis():
 def test_wings_nicht_erreichbar_ist_kein_endgueltiger_fehler():
     items, _ = collect("http://192.168.1.10", jwt({}), "http://192.168.1.10", port_override=1)
     assert items[-1]["type"] == "error" and not items[-1].get("fatal")
-    assert "Wings nicht erreichbar" in items[-1]["text"]
+    assert "Wings ist nicht erreichbar" in items[-1]["text"]
 
 
 def test_token_issuer():

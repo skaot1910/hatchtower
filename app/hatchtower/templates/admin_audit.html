@@ -34,7 +34,7 @@
         <td data-label="{{ _("Aktion") }}">{{ e.action }}</td>
         <td data-label="{{ _("Server") }}">{{ e.server }}</td>
         <td class="detail mono">{{ _(e.detail) if e.detail }}</td>
-        <td data-label="{{ _("Ergebnis") }}"><span class="result result-{{ e.result }}">{{ e.result }}</span></td>
+        <td data-label="{{ _("Ergebnis") }}"><span class="result result-{{ e.result }}">{{ _(result_labels.get(e.result, e.result)) }}</span></td>
       </tr>
     {% else %}
       <tr><td colspan="7" class="faint">{{ _("Keine Einträge.") }}</td></tr>

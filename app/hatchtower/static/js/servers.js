@@ -42,7 +42,7 @@
     function tick() {
       fetch("/api/overview", { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (r) {
-          if (r.status === 401) { window.location = "/login"; throw new Error("login"); }
+          if (r.status === 401) { H.toLogin(); throw new Error("login"); }
           return r.json();
         })
         .then(function (data) {
@@ -50,7 +50,10 @@
           data.servers.forEach(function (s) { byId[s.identifier] = s; });
           live.forEach(function (scope) {
             var s = byId[scope.dataset.ident];
-            if (s) updateScope(scope, s);
+            if (!s) return;
+            updateScope(scope, s);
+            // installation started, finished or failed: other cards and buttons, so load the page again
+            if (scope.dataset.install !== undefined && scope.dataset.install !== (s.install_state || "")) window.location.reload();
           });
           if (window.hatchtowerFilter) window.hatchtowerFilter();
           if (window.hatchtowerSort) window.hatchtowerSort();

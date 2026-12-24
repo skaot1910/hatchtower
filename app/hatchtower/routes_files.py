@@ -195,8 +195,12 @@ def valid_name(name: str) -> bool:
     )
 
 
-def files_back(ident: str, directory: str, message: str) -> RedirectResponse:
-    return back(f"/servers/{ident}/files?dir={quote(directory)}", message)
+def files_back(ident: str, directory: str, message: str, error: bool = False) -> RedirectResponse:
+    return back(f"/servers/{ident}/files?dir={quote(directory)}", message, error)
+
+
+def files_fail(ident: str, directory: str, message: str) -> RedirectResponse:
+    return files_back(ident, directory, message, error=True)
 
 
 async def existing_names(ident: str, directory: str) -> set[str]:
@@ -218,10 +222,10 @@ async def file_action(request: Request, ident: str, directory: str, action: str,
         audit.record(action, result="error", user_id=user.id, username=user.username, ip=ip_of(request),
                      server=ident, detail=f"{detail}: {exc}")
         if "already exists" in str(exc):          # Wings: Ziel beim Umbenennen/Verschieben belegt
-            return files_back(ident, directory, i18n.t(
+            return files_fail(ident, directory, i18n.t(
                 "Am Ziel gibt es schon eine Datei oder einen Ordner mit diesem Namen. Es wurde nichts überschrieben;"
                 " bei mehreren Einträgen können andere schon verschoben sein."))
-        return files_back(ident, directory, i18n.t("Fehlgeschlagen: {grund}", grund=exc))
+        return files_fail(ident, directory, i18n.t("Fehlgeschlagen: {grund}", grund=exc))
     audit.record(action, user_id=user.id, username=user.username, ip=ip_of(request), server=ident, detail=detail)
     return None
 
@@ -235,14 +239,14 @@ async def files_upload(request: Request, ident: str, dir: str = "/"):
     directory = clean_path(dir)
     length = int(request.headers.get("content-length") or 0)
     if not length or length > MAX_UPLOAD_BYTES:
-        return files_back(ident, directory, "Upload zu groß (max. 200 MB pro Vorgang)")
+        return files_fail(ident, directory, "Upload zu groß (max. 200 MB pro Vorgang)")
     form = await request.form(max_files=20, max_fields=5)
     if not security.csrf_ok(getattr(request.state, "csrf", None), form.get("csrf")):
         raise Forbidden("Die Sitzung ist abgelaufen oder das Formular ist ungültig. Lade die Seite neu.")
     uploads = [f for f in form.getlist("files") if isinstance(f, FormFile) and f.filename]
     names = [posixpath.basename(f.filename.replace("\\", "/")) for f in uploads]
     if not uploads or not all(valid_name(n) for n in names):
-        return files_back(ident, directory, "Keine gültigen Dateien ausgewählt")
+        return files_fail(ident, directory, "Keine gültigen Dateien ausgewählt")
     for f in uploads:
         f.file.seek(0)
     failed = await file_action(request, ident, directory, "files.upload",
@@ -261,7 +265,7 @@ async def files_mkdir(request: Request, ident: str, dir: str = Form("/"), name: 
     require(request, user, ident, "sftp.create_directory")
     directory, name = clean_path(dir), name.strip()
     if not valid_name(name):
-        return files_back(ident, directory, "Ungültiger Ordnername")
+        return files_fail(ident, directory, "Ungültiger Ordnername")
     failed = await file_action(request, ident, directory, "files.mkdir",
                                posixpath.join(directory, name), app.state.ptero.create_folder(ident, directory, name))
     return failed or files_back(ident, directory, i18n.t("Ordner „{name}“ angelegt", name=name))
@@ -275,9 +279,9 @@ async def files_rename(request: Request, ident: str, dir: str = Form("/"), old: 
     require(request, user, ident, "sftp.rename")
     directory, new = clean_path(dir), new.strip()
     if not valid_name(old) or not valid_name(new):
-        return files_back(ident, directory, "Ungültiger Name")
+        return files_fail(ident, directory, "Ungültiger Name")
     if new != old and new in await existing_names(ident, directory):
-        return files_back(ident, directory, i18n.t("„{name}“ gibt es in diesem Ordner schon. Es wurde nichts"
+        return files_fail(ident, directory, i18n.t("„{name}“ gibt es in diesem Ordner schon. Es wurde nichts"
                                                    " umbenannt.", name=new))
     failed = await file_action(request, ident, directory, "files.rename",
                                f"{posixpath.join(directory, old)} → {new}",
@@ -293,7 +297,7 @@ async def files_delete(request: Request, ident: str, dir: str = Form("/"), name:
     require(request, user, ident, "sftp.delete")
     directory = clean_path(dir)
     if not valid_name(name):
-        return files_back(ident, directory, "Ungültiger Name")
+        return files_fail(ident, directory, "Ungültiger Name")
     failed = await file_action(request, ident, directory, "files.delete",
                                posixpath.join(directory, name), app.state.ptero.delete_files(ident, directory, [name]))
     return failed or files_back(ident, directory, i18n.t("„{name}“ gelöscht", name=name))
@@ -317,7 +321,7 @@ async def files_delete_many(request: Request, ident: str, dir: str = Form("/")):
     directory = clean_path(dir)
     names = selected_names(await request.form())
     if names is None:
-        return files_back(ident, directory, "Nichts ausgewählt")
+        return files_fail(ident, directory, "Nichts ausgewählt")
     failed = await file_action(request, ident, directory, "files.delete",
                                ", ".join(posixpath.join(directory, n) for n in names),
                                app.state.ptero.delete_files(ident, directory, names))
@@ -336,23 +340,23 @@ async def files_move(request: Request, ident: str, dir: str = Form("/"), target:
     directory = clean_path(dir)
     names = selected_names(await request.form())
     if names is None:
-        return files_back(ident, directory, "Nichts ausgewählt")
+        return files_fail(ident, directory, "Nichts ausgewählt")
     target = target.strip()
     if not target or len(target) > 1000:
-        return files_back(ident, directory, "Bitte einen Zielordner angeben")
+        return files_fail(ident, directory, "Bitte einen Zielordner angeben")
     dest = clean_path(target if target.startswith("/") else posixpath.join(directory, target))
     if dest == directory:
-        return files_back(ident, directory, "Die Auswahl liegt schon in diesem Ordner")
+        return files_fail(ident, directory, "Die Auswahl liegt schon in diesem Ordner")
     moves = []
     for name in names:
         source = posixpath.join(directory, name)
         if dest == source or dest.startswith(source.rstrip("/") + "/"):
-            return files_back(ident, directory, i18n.t("„{name}“ kann nicht in sich selbst verschoben werden",
+            return files_fail(ident, directory, i18n.t("„{name}“ kann nicht in sich selbst verschoben werden",
                                                        name=name))
         moves.append((source, posixpath.join(dest, name)))
     taken = [n for n in names if n in await existing_names(ident, dest)]
     if taken:
-        return files_back(ident, directory, i18n.t("„{name}“ gibt es am Ziel schon. Es wurde nichts verschoben.",
+        return files_fail(ident, directory, i18n.t("„{name}“ gibt es am Ziel schon. Es wurde nichts verschoben.",
                                                    name=taken[0]))
     failed = await file_action(request, ident, directory, "files.move",
                                "; ".join(f"{a} → {b}" for a, b in moves), app.state.ptero.move(ident, moves))
@@ -372,9 +376,9 @@ async def files_edit(request: Request, ident: str, file: str):
     try:
         data = await app.state.ptero.read_file(ident, path)
     except PteroError as exc:
-        return files_back(ident, directory, i18n.t("Datei nicht lesbar: {grund}", grund=exc))
+        return files_fail(ident, directory, i18n.t("Datei nicht lesbar: {grund}", grund=exc))
     if len(data) > MAX_EDIT_BYTES:
-        return files_back(ident, directory, "Datei ist zu groß zum Bearbeiten (max. 1 MB)")
+        return files_fail(ident, directory, "Datei ist zu groß zum Bearbeiten (max. 1 MB)")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -383,7 +387,7 @@ async def files_edit(request: Request, ident: str, file: str):
         # manche Spiele hängen Null-Bytes an (z. B. steam_appid.txt); am Ende sind sie harmlos
         text = text.rstrip("\x00")
     if text is None or "\x00" in text:
-        return files_back(ident, directory, "Das ist keine Textdatei und kann hier nicht bearbeitet werden")
+        return files_fail(ident, directory, "Das ist keine Textdatei und kann hier nicht bearbeitet werden")
     eol = "crlf" if "\r\n" in text else "lf"
     try:
         has_backup = any(f["is_file"] and f["name"] == posixpath.basename(path) + BACKUP_SUFFIX
@@ -408,7 +412,7 @@ async def files_edit_save(request: Request, ident: str, file: str = Form(""), co
         text = text.replace("\n", "\r\n")
     data = text.encode("utf-8")
     if len(data) > MAX_EDIT_BYTES:
-        return files_back(ident, directory, "Inhalt zu groß (max. 1 MB)")
+        return files_fail(ident, directory, "Inhalt zu groß (max. 1 MB)")
 
     async def save_with_backup():
         # Vorherige Fassung als <datei>.bak sichern, damit sie sich wiederherstellen lässt
@@ -431,13 +435,13 @@ async def files_zip(request: Request, ident: str, dir: str = Form("/")):
     directory = clean_path(dir)
     names = [n for n in (await request.form()).getlist("names") if isinstance(n, str) and valid_name(n)]
     if not names:
-        return files_back(ident, directory, "Nichts ausgewählt")
+        return files_fail(ident, directory, "Nichts ausgewählt")
     try:
         entries = await zipdownload.collect(app.state.ptero, ident, directory, names)
     except zipdownload.ZipLimit as exc:
-        return files_back(ident, directory, str(exc))
+        return files_fail(ident, directory, str(exc))
     except PteroError as exc:
-        return files_back(ident, directory, i18n.t("Auswahl nicht lesbar: {grund}", grund=exc))
+        return files_fail(ident, directory, i18n.t("Auswahl nicht lesbar: {grund}", grund=exc))
     files = [e for e in entries if not e.is_dir]
     audit.record("files.download_zip", user_id=user.id, username=user.username, ip=ip_of(request), server=ident,
                  detail=f"{directory}: {', '.join(names)} ({len(files)} Dateien, {fmt_size(sum(e.size for e in files))})")

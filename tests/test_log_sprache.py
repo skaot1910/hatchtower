@@ -11,9 +11,10 @@ from hatchtower import db, i18n, ptero
 def test_fehler_haben_einen_unuebersetzten_logtext():
     token = i18n._current.set("en")
     try:
-        exc = ptero.fail("{panel} nicht erreichbar: {grund}", grund="ConnectError")
-        assert str(exc) == "Pterodactyl not reachable: ConnectError"
-        assert exc.log_text == "Pterodactyl nicht erreichbar: ConnectError"
+        exc = ptero.unreachable(httpx.ConnectError("refused"))
+        assert str(exc) == "Pterodactyl cannot be reached"               # the kind of error is for the log only
+        assert exc.log_text == "Pterodactyl ist nicht erreichbar (ConnectError)"
+        assert str(ptero.unreachable(httpx.ReadTimeout("slow"), wings=True)) == "Wings does not answer in time"
         response = httpx.Response(404, json={"errors": [{"detail": "gone"}]},
                                   request=httpx.Request("GET", "http://panel/api"))
         exc = ptero.response_error(response, "Wings")
@@ -27,7 +28,7 @@ def test_fehler_haben_einen_unuebersetzten_logtext():
 
 def test_download_fehler_im_log_auf_deutsch(world, monkeypatch, caplog):
     async def down(url, range_header=None):
-        raise ptero.fail("Wings nicht erreichbar: {grund}", grund="ConnectError")
+        raise ptero.unreachable(httpx.ConnectError("refused"), wings=True)
     monkeypatch.setattr(world.ptero, "wings_stream", down)
     uid = world.user("lader", grants={"srv-a": {"sftp.download"}})
     with db.connect() as con:
@@ -35,5 +36,5 @@ def test_download_fehler_im_log_auf_deutsch(world, monkeypatch, caplog):
     c = world.client(uid)
     with caplog.at_level(logging.WARNING):
         r = c.get("/servers/srv-a/files/download", params={"file": "/a.txt"})
-    assert r.status_code == 502 and "not reachable" in r.text
-    assert "Wings nicht erreichbar" in caplog.text and "not reachable" not in caplog.text
+    assert r.status_code == 502 and "Wings cannot be reached" in r.text
+    assert "Wings ist nicht erreichbar" in caplog.text and "cannot be reached" not in caplog.text

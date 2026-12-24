@@ -3,6 +3,50 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.44.2-pre.2 – 2026-12-24
+
+First part of a usability review: messages, defaults and phone/tablet layout.
+
+**Messages**
+- Something that did not work is now shown in red. Until now nearly every refused form came back with the same green bar
+  as "saved"
+- After an error the form still has what you entered (passwords, keys and files have to be entered again)
+- Unknown addresses show a normal page instead of raw JSON; owners read that a server is gone instead of "No access"
+- After signing in you land on the page you wanted, e.g. from a link in an email
+- "Pterodactyl cannot be reached" instead of "not reachable: ConnectError" (the log keeps the technical name)
+
+**Server page**
+- Files, backups, schedules and settings are tabs next to the console. Backups and schedules open for this server, and
+  "new" there has it filled in already
+- "Manage" and "Panel settings" are the two halves of the settings tab; start, stop and restart are there, too, because
+  RAM and ports only apply after a restart
+- Address and password have a copy button that confirms and works with the keyboard
+- A new server: the page updates itself once the installation is done, "How to connect" stays until you tick it off and
+  is no longer shown after a failed installation
+
+**Defaults**
+- New backup job: with a backup target it is selected, runs every night at 4 and keeps the last 7 – before, the form
+  suggested a direct download, which stores nothing
+- Setup: "Read and control" is recommended. Opening the options step again shows what is stored instead of overwriting
+  the mode and the view with suggestions
+- Invitations: a permission group without a server (or the other way round) is refused instead of silently inviting
+  someone who sees nothing; a copy button for the link
+- "First steps": the mode and the optional admin key are separate, backups only count with a target
+
+**Read-only mode** is explained on the overview and the server page, with a link to the setting
+
+**Phones and tablets**
+- The buttons at the end of the schedule and backup lists no longer lie outside the card on tablets
+- Checkboxes keep their size next to long texts (the one for the EULA was 8 px wide)
+- Restore, backup jobs, permission groups and the "?" explanations fit the screen
+
+**Other**
+- "Preview as …" shows that user's view, menu and buttons (without function)
+- Permissions: a warning when leaving with unsaved changes, and the save button stays in sight
+- Stored backups: "empty" if nothing of what the job looks for was on the server; such a backup is not offered for
+  restoring
+- Status page: "30 days" instead of "days"; audit log results are translated; RAM and disk also in GB
+
 ## 0.44.2-pre.1 – 2026-12-23
 
 **Fixed**

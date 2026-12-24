@@ -174,7 +174,7 @@
   </nav>
   {% if b.error %}<div class="alert">{{ _(b.error) }}</div>{% endif %}
   {% if b.covered %}
-  <p class="flash">{{ _("Dieser Ordner ist schon komplett im Job (über „{pfad}“).", pfad=_("ganzer Server") if b.covered == "/" else b.covered) }}</p>
+  <p class="hint">{{ _("Dieser Ordner ist schon komplett im Job (über „{pfad}“).", pfad=_("ganzer Server") if b.covered == "/" else b.covered) }}</p>
   {% else %}
   <form method="post" action="/admin/backups/jobs/{{ job.id }}/items" id="job-browse-form" class="selection-bar job-browse-bar">
     <input type="hidden" name="csrf" value="{{ csrf }}">

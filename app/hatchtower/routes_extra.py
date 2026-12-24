@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from . import (APP_NAME, __version__, accounts, audit, db, donations, downloads, extras, i18n, legal, logarchive, mailer, notify, retention,
                security, setup, statusfeed, themes, transfer)
-from .main import (LoginRequired, app, apply_connection, back, check_csrf, check_csrf_header, current_user, get_server_or_deny, ip_of,
+from .main import (LoginRequired, NotFound, app, apply_connection, back, check_csrf, check_csrf_header, current_user, fail, get_server_or_deny, ip_of,
     is_https, load_brand, render, require, require_owner, server_names, settings, throttle, vault)
 from .routes_files import BACKUP_SUFFIX, clean_path, file_action
 from .routes_setup import login_response
@@ -83,8 +83,7 @@ def optional_user(request: Request):
 
 
 def not_found(request: Request) -> HTMLResponse:
-    return render(request, "error.html", status=404, title="Nicht gefunden",
-                  message="Diese Seite gibt es nicht oder sie ist ausgeschaltet.")
+    return render(request, "error.html", status=404, title="Nicht gefunden", message=NotFound().message)
 
 
 def owner_audit(request: Request, owner, action: str, **kw) -> None:
@@ -180,7 +179,7 @@ async def status_page(request: Request):
     add_status_history(servers, fields)
     return render(request, "status.html", user=None, logged_in=logged_in, servers=servers,
                   title=db.get_setting("status_title") or load_brand()["name"],
-                  public_announcements=extras.active_announcements(public_only=True),
+                  public_announcements=extras.active_announcements(public_only=True), history_days=STATUS_DAYS,
                   fields=fields, summary=status_summary(servers, fields), donate=status_donate())
 
 
@@ -478,16 +477,16 @@ async def account_email(request: Request, email: str = Form("")):
         audit.record("email.change", user_id=user.id, username=user.username, ip=ip_of(request), detail="entfernt")
         return back("/account#email", "E-Mail-Adresse entfernt")
     if not mail_config().ready:
-        return back("/account#email", "E-Mail ist in Hatchtower nicht eingeschaltet")
+        return fail("/account#email", "E-Mail ist in Hatchtower nicht eingeschaltet")
     with db.connect() as con:
         no_email = con.execute("SELECT no_email FROM users WHERE id = ?", (user.id,)).fetchone()["no_email"]
     if no_email:
-        return back("/account#email", "Für dein Konto ist keine E-Mail-Adresse vorgesehen")
+        return fail("/account#email", "Für dein Konto ist keine E-Mail-Adresse vorgesehen")
     if not mailer.valid_email(email):
-        return back("/account#email", "Bitte eine gültige E-Mail-Adresse eingeben")
+        return fail("/account#email", "Bitte eine gültige E-Mail-Adresse eingeben")
     error = await send_verify_mail(request, user.id, user.username, email)
     if error:
-        return back("/account#email", i18n.t("E-Mail konnte nicht verschickt werden: {grund}", grund=error))
+        return fail("/account#email", i18n.t("E-Mail konnte nicht verschickt werden: {grund}", grund=error))
     audit.record("email.change", user_id=user.id, username=user.username, ip=ip_of(request), detail="Bestätigung angefordert")
     return back("/account#email", i18n.t("Bestätigungslink an {email} geschickt. Er gilt 24 Stunden.", email=email))
 
@@ -580,11 +579,11 @@ async def account_delete(request: Request, current: str = Form(""), confirm: str
     with db.connect() as con:
         row = con.execute("SELECT password_hash, role, is_active FROM users WHERE id = ?", (user.id,)).fetchone()
     if not confirm:
-        return back("/account#loeschen", "Bitte bestätige, dass dein Konto gelöscht werden soll.")
+        return fail("/account#loeschen", "Bitte bestätige, dass dein Konto gelöscht werden soll.")
     if not security.verify_password(row["password_hash"], current):
-        return back("/account#loeschen", "Das aktuelle Passwort stimmt nicht.")
+        return fail("/account#loeschen", "Das aktuelle Passwort stimmt nicht.")
     if row["role"] == "owner" and row["is_active"] and active_owner_count() <= 1:
-        return back("/account#loeschen", "Du bist der letzte Owner. Ernenne zuerst einen anderen Owner, dann kannst du dein Konto löschen.")
+        return fail("/account#loeschen", "Du bist der letzte Owner. Ernenne zuerst einen anderen Owner, dann kannst du dein Konto löschen.")
     audit.record("user.self_delete", user_id=user.id, username=user.username, ip=ip_of(request),
                  detail={"user": user.username, "role": row["role"]})
     with db.connect() as con:
@@ -628,11 +627,11 @@ async def admin_user_email(request: Request, user_id: int, email: str = Form("")
         return back("/admin/users")
     email = email.strip()
     if email and not mail_config().ready:
-        return back(target_url, "E-Mail ist in Hatchtower nicht eingeschaltet")
+        return fail(target_url, "E-Mail ist in Hatchtower nicht eingeschaltet")
     if email and target["no_email"]:
-        return back(target_url, "Dieser Benutzer ist auf „ohne E-Mail-Adresse“ gestellt")
+        return fail(target_url, "Dieser Benutzer ist auf „ohne E-Mail-Adresse“ gestellt")
     if email and not mailer.valid_email(email):
-        return back(target_url, "Bitte eine gültige E-Mail-Adresse eingeben")
+        return fail(target_url, "Bitte eine gültige E-Mail-Adresse eingeben")
     with db.connect() as con:
         con.execute("DELETE FROM tokens WHERE purpose IN ('verify', 'reset') AND user_id = ?", (user_id,))
         if not email:
@@ -650,7 +649,7 @@ async def admin_user_email(request: Request, user_id: int, email: str = Form("")
     error = await send_verify_mail(request, user_id, target["username"], email)
     owner_audit(request, owner, "email.change", detail={**detail, "bestätigungslink": "fehlgeschlagen" if error else "verschickt"})
     if error:
-        return back(target_url, i18n.t("E-Mail-Adresse gespeichert, aber der Bestätigungslink konnte nicht verschickt"
+        return fail(target_url, i18n.t("E-Mail-Adresse gespeichert, aber der Bestätigungslink konnte nicht verschickt"
                                        " werden: {grund}", grund=error))
     return back(target_url, i18n.t("E-Mail-Adresse gespeichert. Bestätigungslink an {email} geschickt.", email=email))
 
@@ -750,15 +749,22 @@ async def admin_invite(request: Request, role: str = Form("user"), email: str = 
     uses = uses if uses in accounts.INVITE_USES else 1
     email, note = email.strip(), " ".join(note.split())[:200]
     if email and not mailer.valid_email(email):
-        return back("/admin/users/new#einladen", "Bitte eine gültige E-Mail-Adresse eingeben")
+        return fail("/admin/users/new#einladen", "Bitte eine gültige E-Mail-Adresse eingeben")
     view, locked = view_choice(view_mode, view_locked)
-    access = invite_access_from_form(await request.form()) if role == "user" else None
+    form = await request.form()
+    access = invite_access_from_form(form) if role == "user" else None
+    if role == "user" and access is None:
+        # half a choice would silently invite someone who sees nothing
+        if str(form.get("access_group", "")):
+            return fail("/admin/users/new#einladen", "Wähle für die Rechtegruppe mindestens einen Server oder „Alle Server, auch künftige“.")
+        if form.getlist("access_server") or form.get("access_all"):
+            return fail("/admin/users/new#einladen", "Wähle für die angehakten Server eine Rechtegruppe.")
     raw = accounts.create("invite", email=email or None,
                           data={"role": role, "view": view, "view_locked": locked, "access": access},
                           created_by=owner.id,
                           hours=days * 24, max_uses=uses, note=note or None, encrypt=vault.encrypt)
     link = f"{link_base(request)}/invite/{raw}"
-    message = "Einladung erstellt. Kopiere den Link, er wird nur jetzt angezeigt."
+    message = "Einladung erstellt. Kopiere den Link – du findest ihn auch später noch unter „Offene Einladungen“."
     if email:
         cfg = mail_config()
         if not cfg.ready:
@@ -795,6 +801,7 @@ async def admin_invite(request: Request, role: str = Form("user"), email: str = 
     from .routes_users import admin_users_new
     request.state.invite_link = link
     request.state.invite_message = i18n.t(message)
+    request.state.invite_no_access = role == "user" and access is None
     if access and access["all"] and group_has_write(access["group"]):
         request.state.invite_message += " " + i18n.t(
             "Achtung: Die Gruppe enthält Steuer- oder Schreibrechte – wer den Link nutzt, kann damit auch jeden neu"
@@ -908,12 +915,12 @@ async def admin_mail_save(request: Request, enabled: str = Form(""), host: str =
     if enabled and not (host and (sender.strip() or mailer.valid_email(username.strip()))):
         problems.append("zum Einschalten: Server und Absender")
     if problems:
-        return back("/admin/mail", i18n.t("Bitte prüfen: {list}", list=", ".join(i18n.t(x) for x in problems)))
+        return fail("/admin/mail", i18n.t("Bitte prüfen: {list}", list=", ".join(i18n.t(x) for x in problems)))
     old = mail_config()
     # Das gespeicherte Passwort geht nur an den Server, für den es eingegeben wurde, und nicht unverschlüsselt
     if old.password and not password and (not security.same_host(old.host, host)
                                           or (security_ == "none" and old.security != "none")):
-        return back("/admin/mail", "Neuer SMTP-Server oder Verbindung ohne Verschlüsselung: Bitte das Passwort"
+        return fail("/admin/mail", "Neuer SMTP-Server oder Verbindung ohne Verschlüsselung: Bitte das Passwort"
                                    " noch einmal eingeben. Das gespeicherte geht nur an den bisherigen Server.")
     if enabled and not mail_config().base_url:
         # Ohne feste Adresse keine Links in E-Mails: die aktuelle übernehmen, änderbar unter System → Netzwerk
@@ -946,7 +953,7 @@ async def admin_mail_test(request: Request, to: str = Form("")):
     owner = require_owner(request)
     await check_csrf(request)
     if not mailer.valid_email(to.strip()):
-        return back("/admin/mail", "Bitte eine gültige E-Mail-Adresse eingeben")
+        return fail("/admin/mail", "Bitte eine gültige E-Mail-Adresse eingeben")
     cfg = mail_config()
     brand = mailer.brand_name()
     security_label = {"starttls": "STARTTLS", "ssl": "SSL/TLS", "none": i18n.t("keine")}.get(cfg.security, cfg.security)
@@ -967,7 +974,7 @@ async def admin_mail_test(request: Request, to: str = Form("")):
     try:
         await mailer.send(cfg, to.strip(), mail.subject, mail)
     except mailer.MailError as exc:
-        return back("/admin/mail", i18n.t("E-Mail konnte nicht verschickt werden: {grund}", grund=exc))
+        return fail("/admin/mail", i18n.t("E-Mail konnte nicht verschickt werden: {grund}", grund=exc))
     owner_audit(request, owner, "settings.mail", detail="Testnachricht")
     return back("/admin/mail", i18n.t("Testnachricht an {email} verschickt.", email=to.strip()))
 
@@ -1006,13 +1013,13 @@ async def admin_network_save(request: Request, base_url: str = Form(""), public_
     await check_csrf(request)
     base = setup.normalize_url(base_url) if base_url.strip() else ""
     if base is None:
-        return back("/admin/network", "Adresse von Hatchtower: bitte vollständig angeben, z. B. https://gameserver.example.com")
+        return fail("/admin/network", "Adresse von Hatchtower: bitte vollständig angeben, z. B. https://gameserver.example.com")
     if not base and mail_config().enabled:
-        return back("/admin/network", "Adresse von Hatchtower: wird für Links in E-Mails gebraucht, solange E-Mail eingeschaltet ist")
+        return fail("/admin/network", "Adresse von Hatchtower: wird für Links in E-Mails gebraucht, solange E-Mail eingeschaltet ist")
     host, problem = clean_public_host(public_host)
     problem = problem or proxies_problem(trusted_proxies)
     if problem:
-        return back("/admin/network", problem)
+        return fail("/admin/network", problem)
     db.set_setting("mail_base_url", base, owner.id)
     db.set_setting("public_host", host, owner.id)
     setup.save_values({"trusted_proxies": trusted_proxies.strip()}, vault, owner.id)
@@ -1031,7 +1038,7 @@ async def admin_network_downloads(request: Request, limit_mbit: str = Form(""), 
     except ValueError:
         mbit = -1
     if not 0 <= mbit <= 100000:
-        return back("/admin/network#downloads", "Download-Grenze: bitte eine Zahl in Mbit/s angeben (0 = keine Grenze)")
+        return fail("/admin/network#downloads", "Download-Grenze: bitte eine Zahl in Mbit/s angeben (0 = keine Grenze)")
     db.set_setting("download_limit_mbit", f"{mbit:g}", owner.id)
     db.set_setting("download_limit_lan_free", "1" if lan_free else "0", owner.id)
     downloads.reload()
@@ -1070,7 +1077,7 @@ async def admin_notify_save(request: Request, disk_pct: str = Form("90"), ram_pc
     for key, value, lo, hi in (("disk", disk_pct, 50, 99), ("ram", ram_pct, 50, 99), ("ram_minutes", ram_minutes, 1, 60),
                                  ("cpu", cpu_pct, 50, 100), ("cpu_minutes", cpu_minutes, 1, 60)):
         if not value.strip().isdigit() or not lo <= int(value) <= hi:
-            return back(NOTIFY, i18n.t("Bitte prüfen: {list}", list=i18n.t("Schwellenwerte")))
+            return fail(NOTIFY, i18n.t("Bitte prüfen: {list}", list=i18n.t("Schwellenwerte")))
         numbers[key] = value.strip()
     db.set_setting("notify_disk_pct", numbers["disk"], owner.id)
     db.set_setting("notify_ram_pct", numbers["ram"], owner.id)
@@ -1146,7 +1153,7 @@ async def admin_webhook_create(request: Request):
     await check_csrf(request)
     values, error = webhook_form(await request.form())
     if error:
-        return back(NOTIFY + "#webhooks", error)
+        return fail(NOTIFY + "#webhooks", error)
     values["created_at"] = values["updated_at"] = db.utcnow()
     with db.connect() as con:
         con.execute(f"INSERT INTO notify_webhooks ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})",
@@ -1164,7 +1171,7 @@ async def admin_webhook_update(request: Request, hook_id: int):
         return back(NOTIFY + "#webhooks")
     values, error = webhook_form(await request.form(), hook)
     if error:
-        return back(NOTIFY + "#webhooks", error)
+        return fail(NOTIFY + "#webhooks", error)
     values["updated_at"] = db.utcnow()
     if values["enabled"]:                    # switched on again (usually with a new link): the notice goes
         values["disabled_code"] = values["disabled_at"] = None
@@ -1200,7 +1207,7 @@ async def admin_webhook_test(request: Request, hook_id: int):
     owner_audit(request, owner, "settings.notify", detail={"webhook": hook["title"], "test": True},
                 result="error" if errors else "ok")
     if errors:
-        return back(NOTIFY + "#webhooks", i18n.t("Fehlgeschlagen: {grund}", grund="; ".join(errors)))
+        return fail(NOTIFY + "#webhooks", i18n.t("Fehlgeschlagen: {grund}", grund="; ".join(errors)))
     return back(NOTIFY + "#webhooks", i18n.t("Testnachricht an „{name}“ verschickt", name=hook["title"]))
 
 
@@ -1243,7 +1250,7 @@ async def admin_statuspage_save(request: Request, enabled: str = Form(""), title
     known = server_names()
     fields = [f for f in STATUS_FIELDS if form.get(f"field__{f}")]
     if "password" in fields and not form.get("password_confirm"):
-        return back(STATUSPAGE, "Passwörter wurden nicht freigegeben: Bitte bestätige ausdrücklich, dass sie öffentlich sichtbar werden.")
+        return fail(STATUSPAGE, "Passwörter wurden nicht freigegeben: Bitte bestätige ausdrücklich, dass sie öffentlich sichtbar werden.")
     with db.connect() as con:
         for ident in known:
             con.execute("INSERT OR IGNORE INTO server_meta (identifier) VALUES (?)", (ident,))
@@ -1293,7 +1300,7 @@ async def admin_feed_create(request: Request):
     await check_csrf(request)
     values, servers, error = feed_form(await request.form())
     if error:
-        return back(STATUSPAGE + "#discord", error)
+        return fail(STATUSPAGE + "#discord", error)
     values["created_at"] = values["updated_at"] = db.utcnow()
     with db.connect() as con:
         feed_id = con.execute(f"INSERT INTO status_feeds ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})",
@@ -1323,7 +1330,7 @@ async def admin_feed_update(request: Request, feed_id: int):
     form = await request.form()
     values, servers, error = feed_form(form, feed)
     if error:
-        return back(STATUSPAGE + "#discord", error)
+        return fail(STATUSPAGE + "#discord", error)
     old_url = vault.decrypt(feed["url_enc"]) if "url_enc" in values else None
     values["updated_at"] = db.utcnow()
     if values["enabled"]:                    # switched on again (usually with a new link): the notice goes
@@ -1384,14 +1391,14 @@ async def admin_announcement_save(request: Request, ann_id: str = Form(""), text
     await check_csrf(request)
     text = text.strip()
     if not text or len(text) > 500:
-        return back("/admin/announcements", "Text: 1–500 Zeichen")
+        return fail("/admin/announcements", "Text: 1–500 Zeichen")
     try:
         start = extras.local_to_utc(starts, settings.timezone)
         end = extras.local_to_utc(ends, settings.timezone)
     except ValueError:
-        return back("/admin/announcements", "Bitte Datum und Uhrzeit prüfen")
+        return fail("/admin/announcements", "Bitte Datum und Uhrzeit prüfen")
     if start and end and end <= start:
-        return back("/admin/announcements", "Das Ende muss nach dem Beginn liegen")
+        return fail("/admin/announcements", "Das Ende muss nach dem Beginn liegen")
     level = "warn" if level == "warn" else "info"
     with db.connect() as con:
         if ann_id.isdigit():
@@ -1447,7 +1454,7 @@ async def admin_donations_save(request: Request, url: str = Form(""), text: str 
     form = await request.form()
     clean = donations.clean_url(url)
     if clean is None:
-        return back(DONATIONS, "Bitte einen Link mit https:// eingeben, z. B. https://www.paypal.com/donate/?hosted_button_id=…")
+        return fail(DONATIONS, "Bitte einen Link mit https:// eingeben, z. B. https://www.paypal.com/donate/?hosted_button_id=…")
     text = " ".join(text.split())[:300]
     fields = [f for f in donations.FIELDS if form.get(f"field__{f}")]
     db.set_setting("donate_url", clean, owner.id)
@@ -1473,11 +1480,11 @@ async def admin_donation_save(request: Request, entry_id: str = Form(""), donor:
     try:
         cents = donations.parse_amount(amount)
     except ValueError:
-        return back(DONATIONS + "#spende-form", "Betrag bitte als Zahl angeben, z. B. 5 oder 7,50")
+        return fail(DONATIONS + "#spende-form", "Betrag bitte als Zahl angeben, z. B. 5 oder 7,50")
     try:
         donated_on = donations.parse_day(day)
     except ValueError:
-        return back(DONATIONS + "#spende-form", "Bitte ein gültiges Datum angeben (nicht in der Zukunft)")
+        return fail(DONATIONS + "#spende-form", "Bitte ein gültiges Datum angeben (nicht in der Zukunft)")
     currency = currency if currency in donations.CURRENCIES else "EUR"
     with db.connect() as con:
         if entry_id.isdigit():
@@ -1522,7 +1529,7 @@ async def admin_legal_save(request: Request, page: str, enabled: str = Form(""),
     if page not in legal.PAGES:
         return back("/admin/legal")
     if len(text) > 50000:
-        return back("/admin/legal", "Text zu lang (max. 50 000 Zeichen)")
+        return fail("/admin/legal", "Text zu lang (max. 50 000 Zeichen)")
     key = legal.PAGES[page]
     db.set_setting(key + "_enabled", "1" if enabled else "0", owner.id)
     db.set_setting(key + "_text", text.replace("\r\n", "\n").strip(), owner.id)
@@ -1552,9 +1559,9 @@ async def admin_data_retention(request: Request, audit_days: str = Form("30"), c
     try:
         a, c = int(audit_days), int(console_days)
     except ValueError:
-        return back("/admin/data", "Ungültige Auswahl")
+        return fail("/admin/data", "Ungültige Auswahl")
     if a not in db.RETENTION_CHOICES or (c != 0 and c not in db.RETENTION_CHOICES):
-        return back("/admin/data", "Ungültige Auswahl")
+        return fail("/admin/data", "Ungültige Auswahl")
     db.set_setting("audit_retention_days", str(a), owner.id)
     db.set_setting("console_retention_days", str(c), owner.id)
     owner_audit(request, owner, "settings.retention", detail={"audit_tage": a, "konsole_tage": c})
@@ -1568,9 +1575,9 @@ async def admin_transfer_export(request: Request, passphrase: str = Form(""), re
     owner = require_owner(request)
     await check_csrf(request)
     if not verify_owner_password(owner, current):
-        return back("/admin/data", "Das aktuelle Passwort stimmt nicht.")
+        return fail("/admin/data", "Das aktuelle Passwort stimmt nicht.")
     if len(passphrase) < 12 or passphrase != repeat:
-        return back("/admin/data", "Export-Passwort: mindestens 12 Zeichen, zweimal gleich eingeben")
+        return fail("/admin/data", "Export-Passwort: mindestens 12 Zeichen, zweimal gleich eingeben")
     import asyncio
     data = await asyncio.to_thread(transfer.build_export, vault, settings.logo_dir, passphrase)
     owner_audit(request, owner, "transfer.export")
@@ -1599,13 +1606,13 @@ async def admin_transfer_import(request: Request, file: UploadFile = File(...), 
     owner = require_owner(request)
     await check_csrf(request)
     if not verify_owner_password(owner, current):
-        return back("/admin/data", "Das aktuelle Passwort stimmt nicht.")
+        return fail("/admin/data", "Das aktuelle Passwort stimmt nicht.")
     if not confirm:
-        return back("/admin/data", "Bitte bestätige, dass die Daten dieser Instanz ersetzt werden.")
+        return fail("/admin/data", "Bitte bestätige, dass die Daten dieser Instanz ersetzt werden.")
     try:
         info = await run_import(await read_upload(file), passphrase)
     except transfer.TransferError as exc:
-        return back("/admin/data", str(exc))
+        return fail("/admin/data", str(exc))
     audit.record("transfer.import", user_id=owner.id, username=owner.username, ip=ip_of(request), detail=info)
     response = back("/login", i18n.t("Import abgeschlossen: {users} Benutzer, {groups} Gruppen, {schedules} Zeitpläne. "
                                      "Bitte mit einem Konto aus der Exportdatei anmelden.", **info))
@@ -1750,11 +1757,11 @@ async def admin_update_check(request: Request):
     await check_csrf(request)
     upd = app.state.updates
     if not await upd.check_now():
-        return back("/admin/updates", i18n.t("Bitte warten: Erneut suchen ist in {n} Sekunden möglich.",
+        return fail("/admin/updates", i18n.t("Bitte warten: Erneut suchen ist in {n} Sekunden möglich.",
                                                     n=upd.cooldown_left()))
     owner_audit(request, owner, "system.update_check", detail={"neueste": upd.latest, "fehler": upd.error})
     if upd.error:
-        return back("/admin/updates", upd.error)
+        return fail("/admin/updates", upd.error)
     if upd.available:
         return back("/admin/updates", i18n.t("Version {v} ist verfügbar.", v=upd.latest))
     return back("/admin/updates", "Hatchtower ist aktuell.")
@@ -1780,9 +1787,9 @@ async def admin_update_start(request: Request):
     await check_csrf(request)
     upd = app.state.updates
     if not updates.helper_installed():
-        return back("/admin/updates", "Das Update über die Oberfläche ist hier noch nicht eingerichtet.")
+        return fail("/admin/updates", "Das Update über die Oberfläche ist hier noch nicht eingerichtet.")
     if not upd.available:
-        return back("/admin/updates", "Es ist kein neueres Update bekannt. Bitte zuerst nach Updates suchen.")
+        return fail("/admin/updates", "Es ist kein neueres Update bekannt. Bitte zuerst nach Updates suchen.")
     if not updates.request_update(settings.data_dir, upd.latest or ""):
         return RedirectResponse("/admin/system/update", status_code=303)
     owner_audit(request, owner, "system.update_start", detail={"von": __version__, "auf": upd.latest})
@@ -1802,9 +1809,9 @@ async def admin_rollback_start(request: Request, confirm: str = Form("")):
     await check_csrf(request)
     info = updates.rollback_info(schema_version())
     if not updates.helper_installed() or info is None:
-        return back("/admin/updates#zurueck", "Es ist keine vorherige Version zum Zurückgehen vorhanden.")
+        return fail("/admin/updates#zurueck", "Es ist keine vorherige Version zum Zurückgehen vorhanden.")
     if confirm != "1":
-        return back("/admin/updates#zurueck", "Bitte bestätige, dass du zur vorherigen Version zurückgehen willst.")
+        return fail("/admin/updates#zurueck", "Bitte bestätige, dass du zur vorherigen Version zurückgehen willst.")
     if not updates.request_update(settings.data_dir, "rollback"):
         return RedirectResponse("/admin/system/update", status_code=303)
     owner_audit(request, owner, "system.rollback_start",

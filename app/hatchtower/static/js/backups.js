@@ -233,6 +233,17 @@
 
   // New backup job: "all servers" makes the server list and the scope choice moot
   function startBackupJobNew() {
+    // schedule and number of backups only make sense with a target
+    var target = document.querySelector("[data-job-target]");
+    var stored = document.querySelector("[data-job-stored]");
+    if (target && stored) {
+      var syncTarget = function () {
+        stored.hidden = !target.value;
+        stored.disabled = !target.value;
+      };
+      target.addEventListener("change", syncTarget);
+      syncTarget();
+    }
     var all = document.querySelector("[data-job-all]");
     if (!all) return;
     var parts = document.querySelectorAll("[data-job-servers] input, [data-job-scope] input");

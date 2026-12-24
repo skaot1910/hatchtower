@@ -13,7 +13,7 @@ from . import (__version__, audit, db, i18n, logos,
                setup, themes, updates)
 from .ptero import PteroClient, PteroError
 from .views import fmt_dt
-from .main import (BRAND_LOGOS, DISCORD_RE, VIEW_MODES, app, apply_connection, back, check_csrf, ip_of, load_brand,
+from .main import (BRAND_LOGOS, DISCORD_RE, VIEW_MODES, app, apply_connection, back, check_csrf, fail, ip_of, load_brand,
                    record_finished_update, render, require_owner, settings, vault)
 
 
@@ -37,7 +37,7 @@ async def admin_branding_save(request: Request, brand_name: str = Form(""), show
     await check_csrf(request)
     name = " ".join(brand_name.split())
     if len(name) > 40:
-        return back("/admin/appearance", "Name: höchstens 40 Zeichen")
+        return fail("/admin/appearance", "Name: höchstens 40 Zeichen")
     old = load_brand()
     db.set_setting("brand_name", name, owner.id)
     db.set_setting("brand_show_name", "1" if show_name else "0", owner.id)
@@ -49,7 +49,7 @@ async def admin_branding_save(request: Request, brand_name: str = Form(""), show
     if discord and not discord.startswith("http"):
         discord = "https://discord.gg/" + discord      # nur der Einladungscode eingegeben
     if discord and not DISCORD_RE.match(discord):
-        return back("/admin/appearance",
+        return fail("/admin/appearance",
                     "Discord: bitte einen Einladungslink wie https://discord.gg/abc123 oder nur den Code eingeben")
     db.set_setting("community_discord", discord, owner.id)
     audit.record("settings.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
@@ -69,7 +69,7 @@ async def admin_branding_logo(request: Request, kind: str, logo: UploadFile = Fi
     try:
         filename = logos.store_logo(data, settings.logo_dir, spec["box"])
     except logos.LogoError as exc:
-        return back("/admin/appearance", str(exc))
+        return fail("/admin/appearance", str(exc))
     old = db.get_setting(spec["key"])
     db.set_setting(spec["key"], filename, owner.id)
     logos.delete_logo(old, settings.logo_dir)
@@ -189,7 +189,7 @@ async def admin_appearance_locale(request: Request, default_language: str = Form
     await check_csrf(request)
     zone = timezone_.strip()
     if not setup.valid_timezone(zone):
-        return back("/admin/appearance#sprache-zeit", "Bitte eine Zeitzone aus der Liste wählen")
+        return fail("/admin/appearance#sprache-zeit", "Bitte eine Zeitzone aus der Liste wählen")
     if i18n.valid(default_language):
         db.set_setting("default_language", default_language, owner.id)
     old_zone = settings.timezone

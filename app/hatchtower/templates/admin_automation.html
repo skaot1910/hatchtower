@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Automationen") }} · {{ brand.name }}{% endblock %}
 {% block content %}
+{% if from_server %}<a class="backlink" href="/servers/{{ from_server.identifier }}">← {{ from_server.name }}</a>{% endif %}
 <div class="page-head">
   <div><h1>{{ _("Automationen") }}</h1><p class="muted">{{ _("Läuft im Manager, prüft alle 20 Sekunden aus der eigenen Datenbank. {panel} wird nur angefragt, wenn etwas auszuführen ist.") }}</p></div>
 </div>
@@ -87,7 +88,7 @@
   </div>
   {% elif schedules_total %}<p class="faint">{{ _("Kein Zeitplan passt zum Filter.") }}</p>
   {% else %}<p class="faint">{{ _("Noch keine Zeitpläne.") }}</p>{% endif %}
-  <p class="small"><a href="/admin/automation/new">{{ _("Neuen Zeitplan anlegen") }}</a></p>
+  <p class="small"><a href="/admin/automation/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuen Zeitplan für {name} anlegen", name=from_server.name) if from_server else _("Neuen Zeitplan anlegen") }}</a></p>
 </section>
 {% endif %}
 

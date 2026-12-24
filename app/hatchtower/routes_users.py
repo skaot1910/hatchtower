@@ -15,7 +15,7 @@ from .permissions import (BY_KEY, PERMISSIONS, create_starter_groups, describe_a
                           save_assignments, save_default_group, save_group, starter_groups_missing,
                           users_with_default_access, with_dependencies)
 from .views import fmt_dt
-from .main import app, back, check_csrf, ip_of, render, require_owner, server_names, settings, vault, view_choice
+from .main import app, back, check_csrf, fail, ip_of, local_next, render, require_owner, server_names, settings, vault, view_choice
 
 
 @app.get("/admin/users", response_class=HTMLResponse)
@@ -68,6 +68,7 @@ async def admin_users_new(request: Request):
     return render(request, "admin_users_new.html", error=None, invites=invites,
                   invite_link=getattr(request.state, "invite_link", None),
                   invite_message=getattr(request.state, "invite_message", None),
+                  invite_no_access=getattr(request.state, "invite_no_access", False),
                   invite_valid=getattr(request.state, "invite_valid", None),
                   invite_days=accounts.INVITE_DAYS, invite_uses=accounts.INVITE_USES,
                   groups=load_groups(), servers=sorted(names.items(), key=lambda kv: kv[1].lower()),
@@ -84,17 +85,17 @@ async def admin_user_create(request: Request, username: str = Form(""), password
     await check_csrf(request)
     username = username.strip()
     if not username or len(username) > 32 or not all(c.isalnum() or c in "-_." for c in username):
-        return back("/admin/users/new#anlegen", "Benutzername: 1–32 Zeichen, nur Buchstaben, Zahlen, - _ .")
+        return fail("/admin/users/new#anlegen", "Benutzername: 1–32 Zeichen, nur Buchstaben, Zahlen, - _ .")
     problem = security.password_message(password, username)
     if problem:
-        return back("/admin/users/new#anlegen", problem)
+        return fail("/admin/users/new#anlegen", problem)
     cfg = mailer.load_config(vault)
     email = email.strip() if cfg.ready and not no_email else ""   # ohne eingeschaltete E-Mail ist das Feld gesperrt
     if not email and not no_email and mailer.email_required(cfg):
-        return back("/admin/users/new#anlegen",
+        return fail("/admin/users/new#anlegen",
                     "Bitte eine E-Mail-Adresse angeben oder „ohne E-Mail-Adresse“ wählen")
     if email and not mailer.valid_email(email):
-        return back("/admin/users/new#anlegen", "Bitte eine gültige E-Mail-Adresse eingeben")
+        return fail("/admin/users/new#anlegen", "Bitte eine gültige E-Mail-Adresse eingeben")
     role = "owner" if role == "owner" else "user"
     view, locked = view_choice(view_mode, view_locked)
     try:
@@ -107,14 +108,14 @@ async def admin_user_create(request: Request, username: str = Form(""), password
             )
             new_id = cur.lastrowid
     except Exception:
-        return back("/admin/users/new#anlegen", "Diesen Benutzernamen gibt es schon")
+        return fail("/admin/users/new#anlegen", "Diesen Benutzernamen gibt es schon")
     audit.record("user.create", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"user": username, "role": role, "email": email or ("keine" if no_email else None),
                          "ansicht": (view or "standard") + (" (festgelegt)" if locked else "")})
     if email:
         error = await send_verify_mail(request, new_id, username, email)
         if error:
-            return back(f"/admin/users/{new_id}", i18n.t(
+            return fail(f"/admin/users/{new_id}", i18n.t(
                 "Benutzer angelegt, aber der Bestätigungslink konnte nicht verschickt werden: {grund}", grund=error))
         return back(f"/admin/users/{new_id}", i18n.t(
             "Benutzer angelegt, Bestätigungslink an {email} geschickt. Vergib jetzt die Rechte.", email=email))
@@ -249,7 +250,7 @@ def pending_reviews() -> list[dict]:
 
 
 @app.post("/admin/servers/{ident}/reviewed")
-async def admin_server_reviewed(request: Request, ident: str):
+async def admin_server_reviewed(request: Request, ident: str, next: str = Form("/")):
     owner = require_owner(request)
     await check_csrf(request)
     with db.connect() as con:
@@ -257,7 +258,7 @@ async def admin_server_reviewed(request: Request, ident: str):
                               (ident,)).rowcount
     if changed:
         audit.record("server.reviewed", user_id=owner.id, username=owner.username, ip=ip_of(request), server=ident)
-    return back("/")
+    return back(local_next(next))
 
 
 @app.post("/admin/users/{user_id}/reviewed")
@@ -297,13 +298,13 @@ async def admin_group_save(request: Request, group_id: str = Form(""), name: str
     gid = int(group_id) if group_id.isdigit() else None
     target = f"/admin/groups?edit={gid}" if gid else "/admin/groups"
     if not name or len(name) > 40:
-        return back(target, "Name: 1–40 Zeichen")
+        return fail(target, "Name: 1–40 Zeichen")
     if not keys:
-        return back(target, "Wähle mindestens ein Recht")
+        return fail(target, "Wähle mindestens ein Recht")
     try:
         gid = save_group(gid, name, description.strip()[:200], keys)
     except Exception:
-        return back(target, "Diesen Gruppennamen gibt es schon")
+        return fail(target, "Diesen Gruppennamen gibt es schon")
     audit.record("group.save", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"gruppe": name, "rechte": sorted(with_dependencies(keys))})
     return back("/admin/groups", i18n.t("Gruppe „{name}“ gespeichert", name=name))
@@ -351,7 +352,7 @@ async def admin_user_update(request: Request, user_id: int, role: str = Form("us
     active = target["is_active"]          # Aktivieren/Deaktivieren nur über /active (eigener Knopf)
     losing_owner = target["role"] == "owner" and target["is_active"] and role != "owner"
     if losing_owner and active_owner_count() <= 1:
-        return back(f"/admin/users/{user_id}", "Es muss mindestens ein aktiver Owner bleiben")
+        return fail(f"/admin/users/{user_id}", "Es muss mindestens ein aktiver Owner bleiben")
     note = target["note"] if note is None else (note.strip()[:500] or None)
     if not view_form:                     # Formular ohne Ansichtsfelder: unverändert lassen
         view, locked = target["view_mode"], target["view_locked"]
@@ -384,9 +385,9 @@ async def admin_user_active(request: Request, user_id: int, active: str = Form("
         return back(page)
     if not enable:
         if target["id"] == owner.id:
-            return back(page, "Du kannst dich nicht selbst deaktivieren")
+            return fail(page, "Du kannst dich nicht selbst deaktivieren")
         if target["role"] == "owner" and active_owner_count() <= 1:
-            return back(page, "Es muss mindestens ein aktiver Owner bleiben")
+            return fail(page, "Es muss mindestens ein aktiver Owner bleiben")
     with db.connect() as con:
         con.execute("UPDATE users SET is_active = ? WHERE id = ?", (1 if enable else 0, user_id))
     if not enable:
@@ -407,7 +408,7 @@ async def admin_user_password(request: Request, user_id: int, password: str = Fo
         return back("/admin/users")
     problem = security.password_message(password, target["username"])
     if problem:
-        return back(f"/admin/users/{user_id}", problem)
+        return fail(f"/admin/users/{user_id}", problem)
     with db.connect() as con:
         con.execute("UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?",
                     (security.hash_password(password), user_id))
@@ -425,9 +426,9 @@ async def admin_user_delete(request: Request, user_id: int):
     if target is None:
         return back("/admin/users")
     if target["id"] == owner.id:
-        return back(f"/admin/users/{user_id}", "Du kannst dich nicht selbst löschen")
+        return fail(f"/admin/users/{user_id}", "Du kannst dich nicht selbst löschen")
     if target["role"] == "owner" and target["is_active"] and active_owner_count() <= 1:
-        return back(f"/admin/users/{user_id}", "Es muss mindestens ein aktiver Owner bleiben")
+        return fail(f"/admin/users/{user_id}", "Es muss mindestens ein aktiver Owner bleiben")
     with db.connect() as con:
         if target["role"] != "owner":
             con.execute("DELETE FROM schedules WHERE created_by = ?", (user_id,))
@@ -455,7 +456,7 @@ async def admin_audit(request: Request, page: int = 1, action: str = "", usernam
         "server": names.get(r["server"], r["server"]) if r["server"] else "–",
         "detail": r["detail"] or "", "result": r["result"],
     } for r in rows]
-    return render(request, "admin_audit.html", entries=entries, page=page, pages=max(1, -(-total // 50)),
+    return render(request, "admin_audit.html", entries=entries, result_labels=audit.RESULT_LABELS, page=page, pages=max(1, -(-total // 50)),
                   total=total, actions=sorted({i18n.t(v) for v in audit.ACTION_LABELS.values()}, key=str.casefold),
                   f_action=i18n.t(audit.ACTION_LABELS[action]) if action in audit.ACTION_LABELS else action,
                   f_username=username,

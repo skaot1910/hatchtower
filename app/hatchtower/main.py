@@ -10,10 +10,12 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException
 from starlette.middleware.gzip import GZipMiddleware
 
 from . import (APP_NAME, __version__, audit, automation, backups, db, donations, extras, glossary, i18n, inbox, installwatch, legal, logarchive, logbuffer, mailer, retention, security, notify, setup, statusfeed, themes, updates)
@@ -173,6 +175,11 @@ app.mount("/static", GZipMiddleware(StaticFiles(directory=str(BASE / "static")),
 
 class LoginRequired(Exception):
     pass
+
+
+class NotFound(Exception):
+    def __init__(self, message: str = "Diese Seite gibt es nicht oder sie ist ausgeschaltet."):
+        self.message = message
 
 
 class Forbidden(Exception):
@@ -360,6 +367,7 @@ def render(request: Request, template: str, status: int = 200, **context) -> HTM
     context.setdefault("csrf", getattr(request.state, "csrf", ""))
     context.setdefault("monitor", app.state.monitor)
     context.setdefault("flash", request.query_params.get("ok"))
+    context.setdefault("flash_error", request.query_params.get("err"))
     context.setdefault("brand", load_brand())
     context.setdefault("lang", i18n.current())
     context.setdefault("i18n_browser", {"locale": i18n.locale_tag(), "texts": i18n.browser_catalog(),
@@ -386,6 +394,7 @@ def render(request: Request, template: str, status: int = 200, **context) -> HTM
         if context["user"].is_owner:
             context.setdefault("proxy_warning", untrusted_proxy())
     user = context.get("user")
+    context.setdefault("nav_user", user)                 # whose menu is shown (the preview shows the other user's)
     context.setdefault("simple_view", simple_view(user))
     context.setdefault("view_locked", view_locked(user))
     context.setdefault("theme", themes.valid(getattr(user, "theme", None)) or themes.valid(db.get_setting("default_theme")) or themes.DEFAULT)
@@ -417,19 +426,58 @@ def simple_view(user: UserContext | None) -> bool:
     return not user.is_owner and db.get_setting("default_view") == "simple"
 
 
-def back(url: str, message: str | None = None) -> RedirectResponse:
+def back(url: str, message: str | None = None, error: bool = False) -> RedirectResponse:
+    """Redirect with a message at the top of the page: green (ok=), or red for something that did not work (err=)."""
     if message:
         message = i18n.t(message)
         url, hash_, anchor = url.partition("#")      # Meldung vor den Anker, sonst kommt sie nicht an
-        url += ("&" if "?" in url else "?") + "ok=" + quote(message) + hash_ + anchor
+        url += ("&" if "?" in url else "?") + ("err=" if error else "ok=") + quote(message) + hash_ + anchor
     return RedirectResponse(url, status_code=303)
+
+
+def fail(url: str, message: str) -> RedirectResponse:
+    """Like back(), for something that did not work: refused, invalid or not saved."""
+    return back(url, message, error=True)
+
+
+# Addresses that download or switch something: after signing in, the overview is the better place to land
+NOT_A_PAGE = re.compile(r"^/(theme|view|logos)/|/(download|export|support|wizard|stream)$|\.txt$")
+
+
+def local_next(target: str) -> str:
+    """Page of this installation to go to next (never another host), otherwise the overview."""
+    ok = (target.startswith("/") and not target.startswith("//") and "\\" not in target
+          and all(ord(c) >= 32 for c in target))
+    return target if ok else "/"
 
 
 @app.exception_handler(LoginRequired)
 async def _login_required(request: Request, exc: LoginRequired):
     if request.url.path.startswith("/api/") or request.headers.get("accept") == "text/event-stream":
         return JSONResponse({"error": "login"}, status_code=401)
-    return RedirectResponse("/login", status_code=303)
+    here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    page = request.method == "GET" and here != "/" and not NOT_A_PAGE.search(request.url.path)
+    wanted = "?next=" + quote(here, safe="") if page else ""
+    return RedirectResponse("/login" + wanted, status_code=303)
+
+
+@app.exception_handler(NotFound)
+async def _not_found(request: Request, exc: NotFound):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"error": i18n.t(exc.message)}, status_code=404)
+    return render(request, "error.html", status=404, title="Nicht gefunden", message=exc.message)
+
+
+@app.exception_handler(HTTPException)
+async def _http_error(request: Request, exc: HTTPException):
+    """Unknown address: a normal page instead of raw JSON (with the menu if someone is signed in)."""
+    if exc.status_code != 404 or request.url.path.startswith(("/api/", "/static/")):
+        return await http_exception_handler(request, exc)
+    try:
+        current_user(request)
+    except LoginRequired:
+        pass
+    return await _not_found(request, NotFound())
 
 
 @app.exception_handler(Forbidden)
@@ -480,6 +528,8 @@ def load_server(user: UserContext, ident: str) -> dict | None:
 def get_server_or_deny(request: Request, user: UserContext, ident: str) -> dict:
     server = load_server(user, ident)
     if server is None:
+        if user.is_owner:                    # owners see every server, so it is gone; others must not learn that
+            raise NotFound("Diesen Server gibt es nicht (mehr). Vielleicht wurde er im Panel gelöscht.")
         deny(request, user, "server.view", ident)
     return server
 

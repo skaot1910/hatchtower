@@ -187,7 +187,7 @@ class Monitor:
             except asyncio.CancelledError:
                 raise
             except PteroError as exc:
-                self.last_error = str(exc)
+                self.last_error = getattr(exc, "text", None) or str(exc)
                 log.warning("Monitoring: %s", exc.log_text)
                 self._panel_failed(exc)
             except Exception as exc:

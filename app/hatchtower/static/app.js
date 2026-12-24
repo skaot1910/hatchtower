@@ -4,6 +4,8 @@
 
 (function (H) {
   document.addEventListener("DOMContentLoaded", function () {
+    H.startFormMemory();
+    H.startGlossary();
     H.startServiceWorker();
     H.startStandaloneLoginFix();
     H.startAnnouncements();
@@ -35,6 +37,7 @@
     H.startLive();
     H.startConsole();
     H.startPermissions();
+    H.startSizeHints();
     H.startGroupEditor();
     H.startPanelChoice();
     H.startBackupJobNew();

@@ -85,7 +85,7 @@
     <button class="btn btn-primary" type="submit">{{ _("Speichern") }}</button>
   </form>
   {% else %}
-  <p class="faint">{{ _("Dafür brauchst du eine bestätigte E-Mail-Adresse.") }}</p>
+  <p class="faint">{{ _("Dafür brauchst du eine bestätigte E-Mail-Adresse.") if mail_ready else _("E-Mail ist in Hatchtower gerade nicht eingeschaltet, deshalb werden keine E-Mails verschickt.") }}</p>
   {% endif %}
 </section>
 {% endif %}

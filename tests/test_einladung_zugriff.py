@@ -64,10 +64,26 @@ def test_einladung_ohne_gruppe_oder_als_owner_gibt_keine_serverrechte(world):
     owner = world.client(world.ids["olga"])
     owner.post("/admin/groups/starter", data={"csrf": owner.csrf})
     gid = str(_groups()["Moderator"])
-    uid = _accept(world, _invite(owner, access_server="srv-a"), "ohnegruppe")
+    uid = _accept(world, _invite(owner), "ohnegruppe")
     assert permissions.load_grants(uid) == {}
     uid = _accept(world, _invite(owner, role="owner", access_group=gid, access_server="srv-a"), "chefin")
     assert permissions.load_assignments(uid) == {}
+
+
+def test_halbe_auswahl_wird_abgelehnt(world):
+    """A group without a server (or the other way round) would invite someone who sees nothing."""
+    owner = world.client(world.ids["olga"])
+    owner.post("/admin/groups/starter", data={"csrf": owner.csrf})
+    count = "SELECT COUNT(*) FROM tokens WHERE purpose = 'invite'"
+    with db.connect() as con:
+        before = con.execute(count).fetchone()[0]
+    for form in ({"access_group": str(_groups()["Spieler"])}, {"access_server": "srv-a"}, {"access_all": "1"}):
+        r = owner.post("/admin/users/invite", data={"csrf": owner.csrf, "days": "3", "uses": "1", **form})
+        assert r.status_code == 303 and "err=" in r.headers["location"]
+    with db.connect() as con:
+        assert con.execute(count).fetchone()[0] == before
+    r = owner.post("/admin/users/invite", data={"csrf": owner.csrf, "days": "3", "uses": "1"})
+    assert "sieht die Person noch keinen Server" in r.text
 
 
 def test_geloeschte_gruppe_gibt_keinen_zugriff(world):

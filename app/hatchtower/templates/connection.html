@@ -78,7 +78,7 @@
   <a class="btn btn-primary" href="/admin/connection/wizard">{{ _("Assistent öffnen") }}</a>
 </section>
 
-<section class="card"><h2 class="card-h">{{ _("Modus") }}</h2>{{ cf.options_form(conn, '/admin/connection', full=False) }}</section>
+<section class="card" id="modus"><h2 class="card-h">{{ _("Modus") }}</h2>{{ cf.options_form(conn, '/admin/connection', full=False) }}</section>
 
 {% if settings.configured %}
 <section class="card" id="admin-key">

@@ -13,8 +13,10 @@
   {% if invite_link %}
   <div class="flash" role="status">{{ invite_message }}</div>
   <label>{{ _("Einladungslink ({gueltig}, {nutzbar})", gueltig=invite_valid.validity, nutzbar=_("nur einmal") if invite_valid.uses == 1 else (_("für {k} Konten", k=invite_valid.uses) if invite_valid.uses else _("beliebig oft"))) }}
-    <input class="mono copy-field" value="{{ invite_link }}" readonly data-select-on-focus>
+    <span class="copy-line"><input class="mono copy-field" value="{{ invite_link }}" readonly data-select-on-focus>
+    <button type="button" class="btn btn-primary" data-copy-button="{{ invite_link }}">{{ _("Kopieren") }}</button></span>
   </label>
+  {% if invite_no_access %}<p class="key-warning small">{{ _("Mit dieser Einladung sieht die Person noch keinen Server. Vergib die Rechte nach der Anmeldung unter Benutzer – oder erstell unten eine Einladung mit Rechtegruppe und Server.") }}</p>{% endif %}
   {% endif %}
   <p class="muted small">{{ _("Der neue Benutzer wählt Benutzername und Passwort selbst. Du musst kein Passwort weitergeben.") }}</p>
   {% if not groups %}
@@ -99,7 +101,8 @@
     <li class="invite-row">
       <span>{% if i.note %}<strong>{{ i.note }}</strong> · {% endif %}{{ _("Owner") if i.role == 'owner' else _("Rolle|Benutzer") }}{% if i.view %} · {{ _("Ansicht") }}: {{ _("Einfach") if i.view == 'simple' else _("Alles") }}{% if i.view_locked %} ({{ _("festgelegt") }}){% endif %}{% endif %}{% if i.access %} · {{ _("Zugriff") }}: {{ i.access }}{% endif %}{% if i.email %} · {{ i.email }}{% endif %} <span class="faint small">· {{ _("genutzt {n}", n=i.uses) }} · {{ _("erstellt {date}", date=i.created) }}{% if i.creator %} {{ _("von {name}", name=i.creator) }}{% endif %} · {% if i.expires %}{{ _("gültig bis {date}", date=i.expires) }}{% else %}{{ _("unbegrenzt gültig") }}{% endif %}</span></span>
       {% if i.link %}<details class="invite-link"><summary class="chip chip-sm">{{ _("Link anzeigen") }}</summary>
-        <input class="mono copy-field" value="{{ i.link }}" readonly data-select-on-focus aria-label="{{ _("Einladungslink") }}">
+        <span class="copy-line"><input class="mono copy-field" value="{{ i.link }}" readonly data-select-on-focus aria-label="{{ _("Einladungslink") }}">
+        <button type="button" class="chip chip-sm" data-copy-button="{{ i.link }}">{{ _("Kopieren") }}</button></span>
       </details>{% else %}<span class="faint small">{{ _("Link nicht mehr abrufbar (vor Version 0.19.2 erstellt)") }}</span>{% endif %}
       <form method="post" action="/admin/users/invites/{{ i.hash }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="chip chip-sm chip-danger" type="submit">{{ _("Zurückziehen") }}</button></form>
     </li>

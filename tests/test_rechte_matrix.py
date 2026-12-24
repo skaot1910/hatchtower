@@ -131,7 +131,7 @@ def test_ohne_anmeldung_kein_zugriff(world, route):
     if route.path.startswith("/api/"):
         assert response.status_code == 401
     else:
-        assert response.status_code == 303 and response.headers["location"] == "/login"
+        assert response.status_code == 303 and response.headers["location"].split("?")[0] == "/login"
     assert world.snapshot() == before
     assert world.ptero.calls == []
 
@@ -140,7 +140,7 @@ def test_abgelaufene_sitzung_gilt_nicht(world):
     c = world.client(world.ids["olga"])
     with db.connect() as con:
         con.execute("UPDATE sessions SET last_seen = '2000-01-01T00:00:00+00:00'")
-    assert c.get("/admin/users").headers["location"] == "/login"
+    assert c.get("/admin/users").headers["location"] == "/login?next=%2Fadmin%2Fusers"
 
 
 def test_deaktivierter_benutzer_verliert_sitzung_sofort(world):
@@ -149,7 +149,7 @@ def test_deaktivierter_benutzer_verliert_sitzung_sofort(world):
     assert c.get("/servers/srv-a").status_code == 200
     with db.connect() as con:
         con.execute("UPDATE users SET is_active = 0 WHERE id = ?", (uid,))
-    assert c.get("/servers/srv-a").headers["location"] == "/login"
+    assert c.get("/servers/srv-a").headers["location"].startswith("/login")
 
 
 def test_entzogene_owner_rolle_wirkt_sofort(world):
@@ -175,7 +175,7 @@ def test_passwortwechsel_beendet_alle_sitzungen(world):
     r = a.post("/account/password", data={"csrf": a.csrf, "current": "Sehr-Langes-Passwort-123",
                                           "new": "Neues-Langes-Passwort-1", "repeat": "Neues-Langes-Passwort-1"})
     assert r.headers["location"] == "/login"
-    assert b.get("/account").headers["location"] == "/login"
+    assert b.get("/account").headers["location"].startswith("/login")
 
 
 def test_sitzungscookie_ist_geschuetzt(world):
@@ -263,9 +263,10 @@ def test_recht_gilt_nur_fuer_seinen_server(world, route, ident):
 @pytest.mark.parametrize("ident", ["srv-gone", "gibt-es-nicht"])
 def test_owner_kommt_nicht_an_unbekannte_server(world, ident):
     c = world.client(world.ids["olga"])
-    assert c.get(f"/servers/{ident}").status_code == 403
+    page = c.get(f"/servers/{ident}")
+    assert page.status_code == 404 and "gibt es nicht (mehr)" in page.text      # owners may know that it is gone
     assert c.post(f"/api/servers/{ident}/power", json={"signal": "kill"},
-                  headers={"X-CSRF-Token": c.csrf}).status_code == 403
+                  headers={"X-CSRF-Token": c.csrf}).status_code == 404
     assert world.ptero.writes == []
 
 
@@ -463,7 +464,7 @@ def test_offener_einladungslink_bleibt_kopierbar(world):
     r = owner.post("/admin/users/invite", data={"csrf": owner.csrf, "note": "Wiederholen"})
     link = re.search(r'value="(https?://[^"]*/invite/[^"]+)"', r.text).group(1)
     page = owner.get("/admin/users/new").text
-    assert page.count(link) == 1
+    assert page.count(link) == 2                      # the field and its copy button
     with db.connect() as con:
         enc = con.execute("SELECT token_enc FROM tokens WHERE note = 'Wiederholen'").fetchone()[0]
     assert enc and link.rsplit("/", 1)[1] not in enc

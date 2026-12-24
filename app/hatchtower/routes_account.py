@@ -11,21 +11,21 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from . import (audit, db, i18n, mailer, retention, security, notify, setup, themes)
 from .permissions import (UserContext)
 from .views import fmt_dt
-from .main import (LANG_COOKIE, VIEW_MODES, app, back, check_csrf, current_user, ip_of, is_https, render, settings,
+from .main import (LANG_COOKIE, VIEW_MODES, app, back, check_csrf, current_user, fail, ip_of, is_https, local_next, render, settings,
                    throttle, vault, view_locked)
 
 
 # -- Anmeldung ------------------------------------------------------------
 
 @app.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request):
+async def login_page(request: Request, next: str = "/"):
     if not setup.users_exist():
         return RedirectResponse("/setup", status_code=303)
     # Already signed in (e.g. /login bookmarked): go straight to the start page
     if security.load_session(request.cookies.get(security.SESSION_COOKIE), settings, touch=False) is not None:
-        return RedirectResponse("/", status_code=303)
+        return RedirectResponse(local_next(next), status_code=303)
     token = security.prelogin_token(settings.secret_key)
-    response = render(request, "login.html", prelogin=token, error=None,
+    response = render(request, "login.html", prelogin=token, error=None, next=local_next(next),
                       remember_days=security.REMEMBER_DAYS, remember=False)
     response.set_cookie(security.PRELOGIN_COOKIE, token, httponly=True, samesite="strict",
                         secure=is_https(request), max_age=900)
@@ -34,12 +34,12 @@ async def login_page(request: Request):
 
 @app.post("/login")
 async def login(request: Request, username: str = Form(""), password: str = Form(""), prelogin: str = Form(""),
-                remember: str = Form("")):
+                remember: str = Form(""), next: str = Form("/")):
     ip = ip_of(request)
 
     def fail(message: str) -> HTMLResponse:
         token = security.prelogin_token(settings.secret_key)
-        response = render(request, "login.html", status=400, prelogin=token, error=message,
+        response = render(request, "login.html", status=400, prelogin=token, error=message, next=local_next(next),
                           remember_days=security.REMEMBER_DAYS, remember=remember == "1")
         response.set_cookie(security.PRELOGIN_COOKIE, token, httponly=True, samesite="strict",
                             secure=is_https(request), max_age=900)
@@ -79,7 +79,7 @@ async def login(request: Request, username: str = Form(""), password: str = Form
     token, _ = security.create_session(row["id"], ip, request.headers.get("user-agent", ""), remember=stay)
     audit.record("login", user_id=row["id"], username=row["username"], ip=ip,
                  detail="angemeldet bleiben" if stay else None)
-    response = RedirectResponse("/", status_code=303)
+    response = RedirectResponse(local_next(next), status_code=303)
     # Without "stay signed in" a browser-session cookie: the login ends with the browser (server side after a day)
     response.set_cookie(security.SESSION_COOKIE, token, httponly=True, samesite="lax",
                         secure=is_https(request), max_age=security.REMEMBER_DAYS * 86400 if stay else None)
@@ -91,7 +91,7 @@ async def login(request: Request, username: str = Form(""), password: str = Form
 async def switch_theme(request: Request, key: str, next: str = "/"):
     """Theme umschalten (Kopfzeile), im Konto gespeichert."""
     user = current_user(request)
-    target = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/"
+    target = local_next(next)
     chosen = themes.valid(key)
     if chosen and chosen != user.theme:
         with db.connect() as con:
@@ -104,7 +104,7 @@ async def switch_theme(request: Request, key: str, next: str = "/"):
 async def switch_view(request: Request, mode: str, next: str = "/"):
     """Einfache oder vollständige Ansicht umschalten (Kopfzeile), im Konto gespeichert."""
     user = current_user(request)
-    target = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/"
+    target = local_next(next)
     if view_locked(user):
         return RedirectResponse(target, status_code=303)
     if mode in VIEW_MODES and mode != user.view_mode:
@@ -118,7 +118,7 @@ async def switch_view(request: Request, mode: str, next: str = "/"):
 async def switch_language(request: Request, code: str, next: str = "/"):
     """Switch language. Signed in: stored in the account only; otherwise in the cookie for the login page."""
     lang = i18n.valid(code)
-    target = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/"
+    target = local_next(next)
     response = RedirectResponse(target, status_code=303)
     if lang is None:
         return response
@@ -182,7 +182,7 @@ async def account_theme(request: Request, theme: str = Form("")):
     await check_csrf(request)
     chosen = themes.valid(theme)
     if chosen is None:
-        return back("/account", "Unbekanntes Theme")
+        return fail("/account", "Unbekanntes Theme")
     with db.connect() as con:
         con.execute("UPDATE users SET theme = ? WHERE id = ?", (chosen, user.id))
     audit.record("theme.update", user_id=user.id, username=user.username, ip=ip_of(request), detail=chosen)
@@ -196,7 +196,7 @@ async def account_language(request: Request, language: str = Form("")):
     await check_csrf(request)
     chosen = i18n.valid(language)
     if chosen is None:
-        return back("/account", "Unbekannte Sprache")
+        return fail("/account", "Unbekannte Sprache")
     with db.connect() as con:
         con.execute("UPDATE users SET language = ? WHERE id = ?", (chosen, user.id))
     i18n.set_language(chosen)
@@ -211,7 +211,7 @@ async def account_session_revoke(request: Request, session_id: str):
         row = con.execute("SELECT user_agent FROM sessions WHERE token_hash = ? AND user_id = ?",
                           (session_id, user.id)).fetchone()
         if row is None:
-            return back("/account#geraete", "Diese Anmeldung gibt es nicht mehr")
+            return fail("/account#geraete", "Diese Anmeldung gibt es nicht mehr")
         con.execute("DELETE FROM sessions WHERE token_hash = ? AND user_id = ?", (session_id, user.id))
     audit.record("session.revoke", user_id=user.id, username=user.username, ip=ip_of(request),
                  detail=security.device_name(row["user_agent"]) or "unbekanntes Gerät")

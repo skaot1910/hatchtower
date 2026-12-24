@@ -12,7 +12,7 @@
 {% elif reason == 'read_only' %}
 <div class="hint admin-off" role="note">
   <strong>{{ _("Nur lesen:") }}</strong> {{ _("Hatchtower ist im Modus „Nur lesen“. Änderungen im Panel sind erst im Modus „Lesen und steuern“ möglich.") }}
-  {% if owner %}<a href="/admin/connection">{{ _("Modus ändern") }}</a>{% endif %}
+  {% if owner %}<a href="/admin/connection#modus">{{ _("Modus ändern") }}</a>{% endif %}
 </div>
 {% endif %}
 {% endmacro %}
@@ -29,7 +29,7 @@
     {% if name == 'memory' %}{{ _("RAM (MiB)") }}{% elif name == 'swap' %}{{ _("Swap (MiB)") }}{% elif name == 'disk' %}{{ _("Speicher (MiB)") }}{% elif name == 'io' %}{{ _("Block-IO-Gewicht") }}{% elif name == 'cpu' %}{{ _("CPU (%)") }}{% else %}{{ _("CPU-Kerne (optional)") }}{% endif %}
     <input name="{{ name }}" value="{{ limits[name] if limits and limits[name] is not none else '' }}" {% if name != 'threads' %}inputmode="numeric"{% endif %} spellcheck="false"
            placeholder="{% if name == 'threads' %}{{ _("z. B. 0-1, leer = alle") }}{% elif name == 'io' %}500{% else %}0{% endif %}">
-    <span class="faint small">{% if name in ('memory', 'disk', 'cpu') %}{{ _("0 = unbegrenzt") }}{% if name == 'cpu' %} · {{ _("100 = ein Kern") }}{% endif %}{% elif name == 'swap' %}{{ _("0 = aus, -1 = unbegrenzt") }}{% elif name == 'io' %}{{ _("10–1000, Standard 500") }}{% endif %}</span>
+    <span class="faint small">{% if name in ('memory', 'swap', 'disk') %}<span data-mib-for="{{ name }}"></span>{% endif %}{% if name in ('memory', 'disk', 'cpu') %}{{ _("0 = unbegrenzt") }}{% if name == 'cpu' %} · {{ _("100 = ein Kern") }}{% endif %}{% elif name == 'swap' %}{{ _("0 = aus, -1 = unbegrenzt") }}{% elif name == 'io' %}{{ _("10–1000, Standard 500") }}{% endif %}</span>
   </label>
   {% endfor %}
 </div>

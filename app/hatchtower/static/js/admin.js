@@ -132,9 +132,34 @@
         if (!value) return;
         rows.forEach(function (row) { row.querySelector("[data-mode]").value = value; });
         refresh();
+        changed();
       });
     }
     refresh();
+
+    // Unsaved changes: keep the button in sight and ask before leaving the page
+    var dirty = false;
+    function changed() { dirty = true; form.classList.add("is-dirty"); }
+    form.addEventListener("change", changed);
+    form.addEventListener("submit", function () { dirty = false; });
+    window.addEventListener("beforeunload", function (ev) {
+      if (!dirty) return;
+      ev.preventDefault();
+      ev.returnValue = "";
+    });
+  }
+
+  // ---- RAM and disk in MiB: show the same amount in GB ------------------------------
+  function startSizeHints() {
+    document.querySelectorAll("[data-mib-for]").forEach(function (out) {
+      var input = out.closest("label").querySelector("input");
+      function show() {
+        var n = Number(input.value);
+        out.textContent = n > 0 ? "= " + H.dec(Math.round(n / 102.4) / 10) + " GB · " : "";
+      }
+      input.addEventListener("input", show);
+      show();
+    });
   }
 
   // ---- Gruppen-Editor --------------------------------------------------------------
@@ -263,5 +288,5 @@
   }
 
 
-  H.startPermissions = startPermissions; H.startGroupEditor = startGroupEditor; H.startPasswordOptIn = startPasswordOptIn; H.startUpdateProgress = startUpdateProgress; H.startUserFilter = startUserFilter; H.startPanelChoice = startPanelChoice;
+  H.startPermissions = startPermissions; H.startSizeHints = startSizeHints; H.startGroupEditor = startGroupEditor; H.startPasswordOptIn = startPasswordOptIn; H.startUpdateProgress = startUpdateProgress; H.startUserFilter = startUserFilter; H.startPanelChoice = startPanelChoice;
 })(window.Hatchtower);
