@@ -3,6 +3,16 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.44.3-pre.1 – 2026-12-25
+
+**Fixed**
+- English interface: the message after stopping or restarting a server said "Stopp" and "Neustart" instead of "Stop" and
+  "Restart"
+- Simple view: long server names wrap instead of being cut off
+- Phones: the link to the public server status takes two lines at most
+
+The README is rewritten: shorter, clearer order, new screenshots.
+
 ## 0.44.2 – 2026-12-24
 
 Easier to use from the first setup to everyday work. Includes everything from 0.44.2-pre.1 to 0.44.2-pre.3; no database
