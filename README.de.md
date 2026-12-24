@@ -9,15 +9,7 @@
 **Eine einfache, sichere Webseite für deine Gameserver – für dich und deine Freunde,
 ohne dein Server-Panel ins Internet zu stellen.**
 
-*Hatchtower ist eine selbst gehostete Weboberfläche (Dashboard) für Gameserver auf Pterodactyl, Pelican und Calagopus (Minecraft, Valheim u. a.). Es hat nichts mit Watchtower, dem Docker-Container-Updater, zu tun.*
-
-**Hatchtower ersetzt Pterodactyl, Pelican oder Calagopus nicht.** Es sitzt auf deinem vorhandenen Panel und steuert
-es über dessen API – dein Panel läuft weiter wie bisher.
-
-**Status: Beta** – es funktioniert, ist aber noch jung und ändert sich schnell.
-
-**Ein Claude-Projekt:** Hatchtower wurde mit [Claude](https://claude.ai) (Anthropic) geschrieben, von mir angeleitet
-und getestet.
+Selbst gehostet, für [Pterodactyl](https://pterodactyl.io), [Pelican](https://pelican.dev) und [Calagopus](https://calagopus.com)
 
 ![Pterodactyl](https://img.shields.io/badge/Pterodactyl-1.15-5f545a)
 ![Pelican](https://img.shields.io/badge/Pelican-1.0-5f545a)
@@ -25,261 +17,197 @@ und getestet.
 ![Sprachen](https://img.shields.io/badge/Sprachen-DE%20%7C%20EN-5f545a)
 ![Lizenz](https://img.shields.io/badge/Lizenz-AGPL--3.0-5f545a)
 
-<img src="docs/screenshots/dashboard.png" alt="Die Hatchtower-Übersicht mit zwei Gameservern" width="100%">
+<img src="docs/screenshots/dashboard.png" alt="Serverübersicht mit zwei laufenden Gameservern" width="100%">
 
-<sub>Die Screenshots zeigen die englische Oberfläche; Hatchtower gibt es auf Deutsch und Englisch.</sub>
+[Funktionen](#funktionen) · [Screenshots](#screenshots) · [Installation](#installation) · [Erste Einrichtung](#erste-einrichtung) ·
+[Freunde einladen](#freunde-einladen) · [Backups](#backups) · [Aktualisieren](#aktualisieren) · [Hilfe](#hilfe-bei-problemen) ·
+[Sicherheit](#sicherheit) · [Fragen](#häufige-fragen)
 
 </div>
 
----
+> **Beta:** Hatchtower funktioniert, ist aber jung und ändert sich noch schnell. Geschrieben mit
+> [Claude](https://claude.ai) (Anthropic), von mir angeleitet und getestet.
 
-## Inhalt
+## Was ist Hatchtower?
 
-1. [Was ist Hatchtower?](#1-was-ist-hatchtower)
-2. [Funktionen](#2-funktionen)
-3. [Screenshots](#3-screenshots)
-4. [Voraussetzungen](#4-voraussetzungen)
-5. [Installation](#5-installation)
-6. [Erste Einrichtung](#6-erste-einrichtung)
-7. [API-Keys](#7-api-keys)
-8. [Benutzer und Rechte](#8-benutzer-und-rechte)
-9. [Backups](#9-backups)
-10. [Aktualisieren](#10-aktualisieren)
-11. [Hilfe bei Problemen](#11-hilfe-bei-problemen)
-12. [Sicherheit](#12-sicherheit)
-13. [Häufige Fragen](#13-häufige-fragen)
-14. [Lizenz](#14-lizenz)
+Panels wie Pterodactyl sind für Admins gemacht. Deine Freunde sehen dort viel zu viel, und du müsstest das ganze Panel
+ins Internet stellen, damit sie einen Server neu starten können.
 
----
+**Hatchtower ist die Haustür davor.** Es spricht im Heimnetz mit deinem Panel und zeigt jeder Person nur, was du
+erlaubst: Freunde sehen Status, Adresse, Passwort und einen Startknopf, du bekommst dazu Konsole, Dateien, Backups,
+Zeitpläne und Rechte. Dein Panel ersetzt es nicht. Es läuft weiter wie bisher und bleibt privat.
 
-## 1. Was ist Hatchtower?
+Entstanden ist es, weil unser Pterodactyl-Panel von unterwegs nie zuverlässig lief und Freunden ohnehin zu viel zeigte.
 
-Gameserver-Panels wie [Pterodactyl](https://pterodactyl.io), [Pelican](https://pelican.dev) und
-[Calagopus](https://calagopus.com) sind für Admins gemacht. Freunde sehen dort zu viel, und das Panel müsste
-ins Internet.
+## Funktionen
 
-**Hatchtower ist eine kleine Webseite neben deinem Panel.** Es spricht im Heimnetz mit dem Panel und zeigt
-jeder Person nur, was du erlaubst: Freunde bekommen eine einfache Seite mit Status, Adresse, Passwort und
-Neustart-Knopf – du bekommst Konsole, Dateien, Backups, Zeitpläne und Rechte. Dein Panel bleibt, wie es ist.
+**Für deine Freunde**
+- Einfache Ansicht mit Spiel, Status, Adresse, Passwort, Start und Neustart, auch als App auf dem Handy
+- Spielstand mit einem Klick herunterladen und sehen, ob gerade jemand online ist
 
-**Wie es dazu kam:** Meine Freunde sollten unsere Gameserver auch von unterwegs bedienen können, also habe ich
-das Pterodactyl-Panel aus dem Internet erreichbar gemacht. Die Seite lud zwar, aber Knöpfe reagierten nicht
-zuverlässig, und Konsole und Dateiübertragung hakten – trotz Reverse-Proxy- und WebSocket-Einstellungen. Dazu
-kommt, dass das komplette Panel Freunden ohnehin viel zu viel zeigt. Statt das Panel freizugeben, entstand
-deshalb Hatchtower: eine kleine, sichere Haustür, hinter der das Panel im Heimnetz bleibt.
+**Für dich**
+- Übersicht mit CPU, RAM und Speicher, Live-Konsole, Verlauf und Dateiverwaltung
+- Zeitpläne mit Vorwarnung im Spiel und automatischer Neustart nach einem Absturz
+- Backups auf ein Laufwerk oder eine Netzwerkfreigabe, geprüft und mit wenigen Klicks wiederhergestellt
+- Neue Server in drei Schritten: Spiel, Name, Größe. Den Rest füllt Hatchtower aus. Über 250 Spiele lassen sich hinzufügen
+- Meldungen in der Oberfläche, per Discord, Webhook oder E-Mail
 
-> Eine Hatchtower-Installation verbindet sich mit **einem** Panel (mit beliebig vielen Wings-Nodes).
+**Wer darf was**
+- Rechte pro Person und Server, Rechtegruppen, Einladungslinks und ein Protokoll aller Aktionen
+- Modus „Nur lesen“, der jede Änderung am Panel sperrt
 
-## 2. Funktionen
+**Außerdem:** öffentliche Statusseite, eigenes Logo, Spenden-Knopf, helles und dunkles Farbschema, Deutsch und Englisch, ein
+„?“ neben jedem Fachwort.
 
-- **Einfache Ansicht** für Freunde: Status, Adresse, Beitritts-Passwort, Starten/Neustarten – auch am Handy
-- **Übersicht** mit CPU, RAM und Speicher live, Favoriten und Tags; Serverseite mit Verlauf, Verfügbarkeit und **Live-Konsole**
-- **Spielstand mit einem Klick**: „Spielstand herunterladen“ auf der Serverseite, als ZIP des aktuellen Stands
-- **Reiter Spieler**: Ist jemand online? Aus der Query des Spiels (Steam, Minecraft) oder der Konsole, sonst aus dem
-  Netzwerk-Traffic geschätzt – immer mit der Quelle, die entschieden hat, und einem kurzen Verlauf
-- **Dateiverwaltung**: ansehen, hochladen, herunterladen (auch als ZIP), bearbeiten, umbenennen, löschen
-- **Rechte pro Benutzer und Server**, Rechtegruppen im direkten Vergleich und **Einladungslinks**
-- **Zeitpläne**: Neustart nach Absturz, geplantes Starten/Stoppen/Neustarten mit Vorwarnung im Spiel,
-  bearbeitbar, Verlauf aller Ausführungen
-- **Backups** auf ein Laufwerk oder eine SMB-Freigabe, nach dem Schreiben geprüft und mit wenigen Klicks
-  **wiederherstellbar**; auch die Backups des Panels lassen sich herunterladen
-- **Benachrichtigungen** in der Oberfläche (Glocke mit Filtern), per Discord/Webhook und E-Mail; **Audit-Log**,
-  optionale **öffentliche Statusseite**
-- **Support-Bericht** ohne Keys und Passwörter, um Hilfe zu bekommen
-- **Spenden-Knopf** und Unterstützerliste (optional, z. B. mit PayPal), um Serverkosten mit Freunden zu teilen
-- **Als App nutzbar** auf Handy und Tablet (zum Home-Bildschirm hinzufügen)
-- **Server anlegen, geführt** (optional, mit Admin-Key): Spiel, Name und Größe wählen – Node, Ports, Docker-Image
-  und Startvariablen füllt Hatchtower aus dem Egg; Prüfung vor dem Anlegen, Installationsfortschritt, danach „So
-  verbindest du dich“. Ressourcen, Ports und Startparameter später ändern; das volle Formular gibt es als Expertenmodus
-- **Spiel hinzufügen**: über 250 fertige Eggs aus den pelican-eggs-Sammlungen oder eine eigene Egg-Datei
-  (Pelican und Calagopus übernehmen sie direkt, bei Pterodactyl gibt es die Datei und die Schritte dazu)
-- **Hilfe für Einsteiger**: ein „?“ neben Fachwörtern, eine Checkliste „Erste Schritte“, verständliche
-  Fehlermeldungen und Hinweise bei typischen Startproblemen (EULA, Java-Version, Port belegt, RAM, Speicher)
-- **Modus „Nur lesen“**, eigener Name und Logo, dunkles und helles Farbschema, Deutsch und Englisch
+## Screenshots
 
-## 3. Screenshots
+Alle Bilder zeigen eine Testinstallation auf Englisch.
 
-Alle Screenshots zeigen ein Test-Panel mit erfundenen Servern und Benutzern.
+<table>
+  <tr>
+    <td width="70%"><img src="docs/screenshots/simple.png" alt="Einfache Ansicht: Spiel, Status, Adresse, Passwort und Knöpfe"><br>
+      <sub><b>Einfache Ansicht</b> – das sehen deine Freunde</sub></td>
+    <td width="30%"><img src="docs/screenshots/mobile.png" alt="Einfache Ansicht auf dem Handy"><br>
+      <sub><b>Auf dem Handy</b></sub></td>
+  </tr>
+</table>
 
-**Die einfache Ansicht – das sehen deine Freunde**
+**Serverseite** – Zustand und Verlauf, alles Weitere in den Reitern
 
-<img src="docs/screenshots/simple.png" alt="Einfache Ansicht: Status, Adresse, Passwort, Neustart und Stopp" width="100%">
+<img src="docs/screenshots/server.png" alt="Seite eines Servers mit Ressourcen und Verlauf" width="100%">
 
-**Serverdetails** – Status, Ressourcen, Verlauf; Konsole und Protokolle in den Reitern.
+**Rechte pro Person und Server**
 
-<img src="docs/screenshots/server.png" alt="Detailseite eines Servers" width="100%">
+<img src="docs/screenshots/user-permissions.png" alt="Rechte einer Person auf zwei Servern" width="100%">
 
-**Spieler** – wer online ist und woher Hatchtower das weiß.
+<details>
+<summary><b>Weitere Bilder:</b> Spieler, Dateien, Rechtegruppen, Backups, helles Farbschema</summary>
 
-<img src="docs/screenshots/players.png" alt="Reiter Spieler: Ergebnis, die drei Quellen und der Verlauf" width="100%">
+<br>
+
+**Spieler** – ob jemand online ist und woher Hatchtower das weiß
+
+<img src="docs/screenshots/players.png" alt="Reiter Spieler" width="100%">
 
 **Dateien**
 
 <img src="docs/screenshots/files.png" alt="Dateiverwaltung" width="100%">
 
-**Rechte pro Benutzer und Server**
-
-<img src="docs/screenshots/user-permissions.png" alt="Rechte eines Benutzers auf zwei Servern" width="100%">
-
 **Rechtegruppen** im Vergleich
 
-<img src="docs/screenshots/permission-groups.png" alt="Rechtegruppen in einer Tabelle verglichen" width="100%">
+<img src="docs/screenshots/permission-groups.png" alt="Rechtegruppen in einer Tabelle" width="100%">
 
-**Backups** – gespeichert, geprüft, bereit zum Wiederherstellen oder Herunterladen.
+**Gespeicherte Backups**
 
-<img src="docs/screenshots/backups.png" alt="Gespeicherte Backups mit Prüfung" width="100%">
+<img src="docs/screenshots/backups.png" alt="Liste gespeicherter und geprüfter Backups" width="100%">
 
-<table>
-  <tr>
-    <td width="62%"><img src="docs/screenshots/restore.png" alt="Ein Backup wiederherstellen"><br>
-      <sub>Ein Backup wiederherstellen.</sub></td>
-    <td width="38%"><img src="docs/screenshots/mobile.png" alt="Hatchtower auf dem Handy"><br>
-      <sub>Auf dem Handy.</sub></td>
-  </tr>
-</table>
+**Backup wiederherstellen**
 
-**Helles Farbschema** (umschalten unten in der Seitenleiste)
+<img src="docs/screenshots/restore.png" alt="Auswahl, wohin ein Backup zurückgespielt wird" width="100%">
 
-<img src="docs/screenshots/light-theme.png" alt="Übersicht im hellen Farbschema" width="60%">
+**Helles Farbschema**
 
-## 4. Voraussetzungen
+<img src="docs/screenshots/light-theme.png" alt="Serverübersicht im hellen Farbschema" width="100%">
 
-- **Ein Panel** (Pterodactyl, Pelican oder Calagopus) mit Admin-Konto, um die API-Keys anzulegen
-- **Ein kleiner Linux-Rechner**: Debian 12/13 (Ubuntu sollte gehen), z. B. ein Proxmox-Container –
-  1 CPU-Kern, 512 MB RAM, 2 GB Speicher
-- **Netzwerk** von diesem Rechner zum Panel und zu **Wings** auf jedem Node (meist Port `8080`;
-  bei Calagopus mit Wings-Proxy reicht das Panel)
-- **Root-Zugang** für die Installation und Internetzugang zu GitHub für Installation, Updates und „Spiel hinzufügen“
+</details>
 
-## 5. Installation
+## Installation
 
-### A) Proxmox – neuer Container (empfohlen)
+Du brauchst ein laufendes Panel mit Admin-Konto und einen kleinen Rechner oder Container mit **Debian 12/13** (Ubuntu
+sollte gehen): 1 CPU-Kern, 512 MB RAM, 2 GB Speicher. Er muss das Panel und **Wings** auf jedem Node erreichen (meist
+Port `8080`).
 
-In der Shell deines **Proxmox-Hosts**:
+**Proxmox (empfohlen):** In der Shell des Proxmox-Hosts ausführen und die Vorschläge mit Enter bestätigen. Das Skript
+legt einen eigenen Container an.
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/skaot1910/hatchtower/main/proxmox/install.sh)"
 ```
 
-Mit **Enter** die Vorschläge übernehmen. Das Skript legt einen Debian-Container an und installiert
-Hatchtower darin.
-
-### B) Vorhandener Debian- oder Ubuntu-Rechner
+**Vorhandener Debian- oder Ubuntu-Rechner,** als root:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/skaot1910/hatchtower/main/installer/get.sh)"
 ```
 
+Am Ende stehen die **Adresse** (`http://<ip>:8000/setup`) und ein **Einrichtungscode**. Er gilt 24 Stunden, einen neuen gibt es
+mit `hatchtower setup-token`.
+
 <details>
-<summary>Optionen</summary>
+<summary>Optionen und Installation ohne Internet</summary>
 
 | Option | Bedeutung |
 |---|---|
 | `--port 8000` | Port der Webseite (Standard 8000) |
-| `--bind 127.0.0.1` | Nur lokal lauschen (Reverse-Proxy auf demselben Rechner) |
+| `--bind 127.0.0.1` | Nur lokal erreichbar, für einen Reverse-Proxy auf demselben Rechner |
 | `--allow "192.168.1.5,192.168.1.10"` | Nur diese IPs dürfen zugreifen |
 
-Aufruf: `bash -c "$(curl …)" _ --allow "192.168.1.5"`
-</details>
+Optionen hinter `_` anhängen: `bash -c "$(curl …)" _ --allow "192.168.1.5"`
 
-<details>
-<summary>Offline aus einem Release-Paket</summary>
-
-`hatchtower-<version>.tar.gz` unter **Releases** herunterladen, dann:
+Ohne Internet: `hatchtower-<version>.tar.gz` unter [Releases](https://github.com/skaot1910/hatchtower/releases)
+herunterladen und auf den Rechner kopieren, dann:
 
 ```bash
 tar -xzf hatchtower-<version>.tar.gz && cd hatchtower-<version> && bash installer/install.sh
 ```
 </details>
 
-Am Ende zeigt das Skript die **Adresse** (`http://<ip>:8000/setup`) und einen **Einrichtungscode**
-(24 Stunden gültig, neuer mit `hatchtower setup-token`).
+## Erste Einrichtung
 
-## 6. Erste Einrichtung
+Öffne die Adresse aus dem Skript. Der Assistent fragt nacheinander:
 
-Die Adresse aus dem Skript öffnen. Ein Assistent führt durch:
-
-1. **Owner-Konto** – Einrichtungscode, Benutzername und Passwort (mind. 15 Zeichen)
+1. **Konto** – Einrichtungscode, Name und Passwort
 2. **Zweck** – nur ansehen, Server steuern (empfohlen) oder auch neue Server anlegen
-3. **Panel** und 4. **Client-Key** – Adresse und API-Keys, mit Anleitung und Link zur passenden Seite in deinem Panel
-5. **Prüfen und speichern** – alles wird getestet, ohne etwas am Panel zu ändern
-6. **Für deine Freunde** (optional) – Adresse zum Verbinden und einfache oder volle Ansicht
-7. **Fertig** – mit dem nächsten Schritt
+3. **Panel** und **Client-Key** – Adresse und API-Keys, mit Anleitung und Link zur richtigen Seite im Panel
+4. **Prüfen und speichern** – alles wird getestet, am Panel ändert sich dabei nichts
+5. **Für deine Freunde** (optional) – Adresse zum Verbinden und einfache oder volle Ansicht
 
-Unterbrochen? Auf der Übersicht geht es mit **Einrichtung fortsetzen** weiter. Alles lässt sich später ändern, der
-Modus unter **System → Panel**.
+Du kannst jederzeit unterbrechen: Auf der Übersicht geht es mit **Einrichtung fortsetzen** weiter.
 
-<img src="docs/screenshots/connection-wizard.png" alt="Der Assistent erklärt, wie man den API-Key bekommt" width="80%">
+<img src="docs/screenshots/setup.png" alt="Der Assistent fragt, was du mit Hatchtower machen willst" width="80%">
 
-## 7. API-Keys
+<details>
+<summary>Welche API-Keys braucht Hatchtower?</summary>
 
-**Pterodactyl und Pelican brauchen zwei Keys:**
+<br>
 
-1. **Application-API-Key** (Admin-Bereich → Application API / API Keys) mit **allen Rechten auf „Read“**. Pelican
-   kann ihn auf eine IP begrenzen (**Allowed IPs**), Pterodactyl nicht.
-2. **Client-API-Key** – Status, Konsole, Dateien und Start/Stopp gibt es nur über die Client-API, ein
-   Application-Key kann ihn deshalb nicht ersetzen, egal mit welchen Rechten. Empfohlen: ein **eigener
-   Panel-Benutzer** (z. B. `hatchtower-service`) als Administrator oder Subuser ausgewählter Server; der Key deines
-   eigenen Admin-Kontos geht auch. Pterodactyl: Konto-Symbol → API Credentials. Pelican: unten links auf den
-   Benutzernamen → Profile → API Keys; zum Root Admin macht Pelican einen Benutzer nur auf der Kommandozeile
-   (`php artisan p:user:make --admin` in `/var/www/pelican`). **Allowed IPs** auf deinen Hatchtower-Rechner setzen.
+| Panel | Keys |
+|---|---|
+| **Pterodactyl, Pelican** | **Application-API-Key** mit Leserechten und **Client-API-Key** |
+| **Calagopus** | ein API-Key eines eigenen Benutzers mit Admin-Rechten |
 
-**Calagopus braucht einen Key** von einem eigenen Admin-Benutzer: Admin – Nodes und Server lesen; Server – alles
-außer `sftp` und `query-raw`; **Allowed IPs** setzen.
+- **Eigener Benutzer:** Ein Client-Key darf alles, was sein Benutzer darf. Leg dafür einen Panel-Benutzer nur für
+  Hatchtower an, mit langem Passwort, Zwei-Faktor-Anmeldung und der IP von Hatchtower bei **Allowed IPs**.
+- **Server anlegen:** Gib dem Application-Key bei **Servers** und **Allocations** „Read & Write“. Für „Spiel hinzufügen“
+  braucht Pelican das auch bei **Eggs**, Calagopus `eggs.create`. Wer die Schreibrechte trennen will, hinterlegt unter
+  **System → Panel** einen eigenen Admin-Key.
+- Die Keys werden verschlüsselt gespeichert und nie wieder angezeigt. Ändern kannst du sie unter **System → Panel**.
+</details>
 
-> **Wichtig:** Ein Client-Key darf alles, was sein Benutzer darf. Deshalb: eigener Benutzer, Allowed IPs und
-> Zwei-Faktor-Anmeldung.
+## Freunde einladen
 
-**Optionaler Admin-Key für die Server-Administration:** Mit einem Key mit Schreibrechten (Pterodactyl/Pelican:
-Servers und Allocations auf „Read & Write“, der Rest auf „Read“) können Owner in Hatchtower Server anlegen und
-Ressourcen, Ports und Startparameter ändern. Hat der Application-Key diese Rechte schon, kann er auch als Admin-Key
-dienen – ein Key weniger. Für **Spiel hinzufügen** braucht Pelican zusätzlich Eggs auf „Read & Write“, Calagopus
-`eggs.create` und `nests.read`. Ohne Admin-Key bleiben diese Funktionen gesperrt; hinterlegen oder entfernen
-jederzeit unter **System → Panel**.
+1. **Benutzer → Einladungen:** Rechtegruppe und Server wählen, Link erstellen und verschicken. Dein Freund wählt Name und
+   Passwort selbst und braucht kein Panel-Konto.
+2. Noch keine Rechtegruppen? **Vorschlagsgruppen anlegen** erstellt Zuschauer, Spieler und Moderator.
+3. **Vorschau als …** auf der Seite des Benutzers zeigt dir genau das, was er sieht.
 
-Die Keys werden verschlüsselt gespeichert und nie wieder angezeigt. Ändern unter **System → Panel**.
+Owner dürfen alles, Benutzer nur, was du pro Server freigibst. „Alle Server, auch künftige“ gilt automatisch für neue Server.
 
-## 8. Benutzer und Rechte
+Damit Freunde von außerhalb deines Netzes auf die Seite kommen, lies zuerst [Sicherheit](#sicherheit).
 
-- **Owner** dürfen alles, **Benutzer** nur, was du freigibst – **pro Server**.
-- **Einladen** unter **Benutzer → Einladungen** – die Person wählt ihr Passwort selbst. Eine Rechtegruppe
-  und Server lassen sich gleich mitgeben.
-- **Rechte**: Benutzer öffnen → *Rechte pro Server*, Gruppe oder einzelne Rechte wählen.
-  „Alle Server, auch künftige“ gilt auch für neue Server.
-- **Rechtegruppen**: *Vorschlagsgruppen anlegen* erzeugt Zuschauer, Spieler und Moderator für den Anfang.
-- **Vorschau als …** zeigt die Seite genau so, wie diese Person sie sieht.
+## Backups
 
-Jedes Recht wird bei jeder Anfrage auf dem Server geprüft – ein ausgeblendeter Knopf ist nicht der einzige Schutz.
+1. **Backup-Ziel** anlegen: ein Laufwerk unter `/mnt`, `/media` oder `/srv` oder eine Netzwerkfreigabe (SMB).
+2. **Neuer Job:** Server oder einzelne Ordner wählen. Vorgeschlagen sind jede Nacht und die letzten 7 Backups.
 
-## 9. Backups
+Jeder Lauf schreibt ein ZIP pro Server und prüft es danach. Das neueste vollständige Backup wird nie automatisch gelöscht.
+**Wiederherstellen** geht in einen eigenen Ordner, dann wird nichts überschrieben, oder an den ursprünglichen Ort. Backups, die
+dein Panel selbst anlegt, stehen getrennt daneben und lassen sich herunterladen.
 
-1. **Backup-Ziel** (nur Owner): ein Laufwerk unter `/mnt`, `/media` oder `/srv` oder eine **SMB-Freigabe**.
-2. **Backup-Job**: was (ganzer Server oder Ordner), wohin und wann (von Hand oder nach Zeitplan; vorgeschlagen
-   werden jede Nacht und die letzten 7).
-   Auf Wunsch wird der Server vorher gestoppt und danach wieder gestartet oder vorher ein Speicherbefehl gesendet.
-3. Jeder Lauf schreibt **ein ZIP pro Server** und prüft es direkt danach. Eine Liste im ZIP
-   (`HATCHTOWER-PATHS.txt`) zeigt, woher jede Datei stammt.
+> **Hatchtowers eigene Daten** (Benutzer, Rechte, Einstellungen) werden jede Nacht nach `/var/backups/hatchtower/` gesichert,
+> aber auf derselben Platte. Für eine Kopie an einem anderen Ort nutze **System → Daten → Datenumzug: Exportieren**.
 
-Ein Job **ohne Ziel** ist ein **Direkt-Download**: Er liest den aktuellen Stand vom Server und speichert nichts –
-praktisch für Freunde, die nur ihren Spielstand wollen. Backups, die das Panel selbst anlegt, stehen getrennt
-daneben und lassen sich ebenfalls über Hatchtower herunterladen. Rechte legen fest, wer was sehen, herunterladen,
-starten oder wiederherstellen darf.
-
-**Wiederherstellen** (*Backups → gespeichertes Backup → Wiederherstellen*): entweder **in einen eigenen Ordner**
-(sicher, überschreibt nichts) oder **an den ursprünglichen Ort** (ersetzt Dateien, löscht nichts).
-
-Alte Backups entfernt **Aufbewahren: Anzahl / Tage**; das neueste vollständige bleibt immer. Verpasste
-Zeitpläne werden nachgeholt (bis 6 Stunden), Fehler lösen eine Meldung aus.
-
-**Hatchtowers eigene Daten** (Benutzer, Rechte, Einstellungen) werden jede Nacht nach `/var/backups/hatchtower/`
-gesichert und 14 Tage aufbewahrt – auf derselben Platte. Diese Kopien sind nur zusammen mit
-`/etc/hatchtower/hatchtower.env` nutzbar, darin liegt der Schlüssel für die gespeicherten API-Keys. Für eine Sicherung,
-die du woanders ablegen kannst, **System → Daten → Datenumzug: Exportieren** nutzen (mit Passphrase geschützt) und
-die Datei auf einem anderen Rechner aufbewahren.
-
-Hatchtowers Backups und die Backups deines Panels sind zwei verschiedene Dinge – Hatchtower ersetzt sie nicht.
-
-## 10. Aktualisieren
+## Aktualisieren
 
 Unter **System → Updates** oder auf dem Rechner:
 
@@ -287,16 +215,14 @@ Unter **System → Updates** oder auf dem Rechner:
 hatchtower update
 ```
 
-Vorher wird die Datenbank gesichert; startet die neue Version nicht, geht Hatchtower automatisch zurück.
-**Zurück zur vorherigen Version** jederzeit unter **System → Updates** oder mit `hatchtower rollback` – hat das Update
-die Datenbank umgebaut, kommt die Sicherung von vor dem Update zurück (die Seite sagt das vorher).
-Vorab-Versionen gibt es nur, wenn unter **System → Updates** **Vorab-Versionen erhalten** eingeschaltet ist.
-Was sich geändert hat, steht unter [Releases](https://github.com/skaot1910/hatchtower/releases).
+Vorher wird die Datenbank gesichert. Startet die neue Version nicht, geht Hatchtower von selbst zurück. Zur vorherigen Version
+kommst du auch später, mit dem Knopf auf derselben Seite oder mit `hatchtower rollback`. Was sich geändert hat, steht unter
+[Releases](https://github.com/skaot1910/hatchtower/releases).
 
 <details>
 <summary>Deinstallieren</summary>
 
-In einem Proxmox-Container aus dem Installer einfach den Container löschen. Auf einem anderen Rechner als root:
+Hast du das Proxmox-Skript benutzt, lösche einfach den Container. Auf einem anderen Rechner als root:
 
 ```bash
 systemctl disable --now hatchtower hatchtower-backup.timer hatchtower-update.path hatchtower-firewall 2>/dev/null
@@ -306,59 +232,29 @@ rm -rf /opt/hatchtower /etc/hatchtower /var/lib/hatchtower /var/lib/hatchtower-u
 userdel hatchtower
 ```
 
-Danach die Hatchtower-API-Keys im Panel löschen. Backups auf dem Backup-Laufwerk oder der SMB-Freigabe bleiben erhalten.
+Danach die Hatchtower-Keys im Panel löschen. Backups auf dem Backup-Ziel bleiben erhalten.
 </details>
 
-## 11. Hilfe bei Problemen
+## Hilfe bei Problemen
 
 | Problem | Lösung |
 |---|---|
-| Seite öffnet sich nicht | Adresse/Port prüfen, `systemctl status hatchtower`, `--allow`-Liste |
+| Seite öffnet sich nicht | Adresse und Port prüfen, dann `systemctl status hatchtower` |
 | Einrichtungscode abgelaufen | `hatchtower setup-token` |
-| Beim Anlegen steht kein Spiel zur Auswahl | Im Panel gibt es noch kein Egg – **Spiel hinzufügen** auf derselben Seite |
-| Nach einem Update geht etwas nicht | **System → Updates → Zurück zur vorherigen Version** oder `hatchtower rollback` |
-| API-Key abgelehnt (401/403) | Richtiger Key im richtigen Feld? Hatchtower-IP bei **Allowed IPs**? Reparieren unter **System → Panel** |
-| Konsole, Dateien oder Backups gehen nicht | Hatchtower erreicht **Wings** nicht (Port `8080`) – Firewalls prüfen |
-| Start/Stopp-Knöpfe fehlen | Modus „Nur lesen“ (steht dann oben auf der Übersicht) oder fehlendes Recht |
-| Backup-Ziel nicht beschreibbar | Den `chown`-Befehl aus der Meldung auf dem **Proxmox-Host** ausführen |
-| Owner-Passwort vergessen | `hatchtower reset-password` |
-| Etwas anderes | `hatchtower selftest`, `journalctl -u hatchtower -f` |
-| Hilfe holen | Support-Bericht anhängen (**System → Zustand** oder `hatchtower support`) – ohne Keys und Passwörter |
+| Passwort vergessen | `hatchtower reset-password` |
+| API-Key abgelehnt (401/403) | Richtiger Key im richtigen Feld? IP von Hatchtower bei **Allowed IPs**? Prüfen unter **System → Panel** |
+| Konsole, Dateien oder Backups gehen nicht | Hatchtower erreicht **Wings** nicht (Port `8080`): Firewalls prüfen |
+| Startknöpfe fehlen | Modus „Nur lesen“ oder fehlendes Recht |
+| Kein Spiel zur Auswahl beim Anlegen | **Spiel hinzufügen** auf derselben Seite |
+| Backup-Ziel nicht beschreibbar | Den Befehl aus der Meldung auf dem **Proxmox-Host** ausführen |
+| Nach einem Update geht etwas nicht | `hatchtower rollback` |
 
-## 12. Sicherheit
-
-- Aus dem Internet nur über einen **Reverse-Proxy mit HTTPS** (Caddy, Nginx, Pangolin …) und dessen IP unter
-  **System → Allgemein → IP des Reverse-Proxys** eintragen – siehe [Reverse-Proxy und Pangolin](docs/reverse-proxy.de.md).
-- Das **Panel privat lassen**; nur Hatchtower muss erreichbar sein.
-- Zu Hause laufen Downloads nach außen über deinen Upload; begrenzen unter **System → Allgemein**.
-- Den Client-Key schützen (eigener Benutzer, Allowed IPs, 2FA).
-- Die Einrichtung gleich nach der Installation abschließen und nur nötige Rechte vergeben.
-
-Eingebaut: Argon2id-Passwort-Hashes, Sperre nach Fehlversuchen, CSRF-Schutz, strenge CSP, Rechteprüfung auf dem
-Server, erzwungener Modus „Nur lesen“, verschlüsselte Ablage der Keys.
-
-**Sicherheitslücke gefunden?** Bitte vertraulich melden, nicht als Issue – siehe [SECURITY.md](SECURITY.md).
-
-## 13. Häufige Fragen
-
-**Brauchen meine Freunde ein Panel-Konto?** Nein, nur ein Hatchtower-Konto per Einladungslink.
-
-**Ersetzt es mein Panel?** Nein. Nodes und die Einstellungen des Panels bleiben im Panel. Mit Admin-Key kannst du
-aus Hatchtower Server anlegen und Spiele (Eggs) hinzufügen – angelegt werden sie im Panel.
-
-**Zeigt es die Spielerzahl?** Ja, im Reiter *Spieler* – genau, wo das Spiel auf eine Query antwortet (Steam,
-Minecraft) oder Beitritte in die Konsole schreibt, sonst als Schätzung aus dem Netzwerk-Traffic. Die Quelle steht
-immer dabei.
-
-**Sendet Hatchtower Daten nach Hause?** Nein, es gibt keine Telemetrie. Hatchtower verbindet sich nur mit deinem Panel
-und Wings, mit GitHub (zweimal am Tag, um nach Updates zu sehen, und für die Egg-Liste, wenn du „Spiel hinzufügen“
-öffnest), mit deinen Gameservern (Steam- und Minecraft-Query,
-für Ingame-Servernamen und Spielerzahl) und mit den Webhooks und dem Mailserver, die du einrichtest.
-
-**Ist es kostenlos?** Ja, unter der AGPL-3.0.
+Nichts davon hilft? `hatchtower selftest` prüft die Verbindung. Für ein
+[Issue](https://github.com/skaot1910/hatchtower/issues) häng bitte den **Support-Bericht** an (**System → Zustand** oder
+`hatchtower support`), er enthält keine Keys und Passwörter. Poste nie API-Keys oder `hatchtower.env`.
 
 <details>
-<summary>Befehle und Pfade</summary>
+<summary>Alle Befehle und Pfade</summary>
 
 | Befehl | Was er tut |
 |---|---|
@@ -366,27 +262,50 @@ für Ingame-Servernamen und Spielerzahl) und mit den Webhooks und dem Mailserver
 | `hatchtower rollback` | Zurück zur Version vor dem letzten Update |
 | `hatchtower selftest` | Verbindung zu Panel und Wings prüfen |
 | `hatchtower support` | Support-Bericht schreiben (Adressen ersetzt, `--full` behält sie) |
-| `hatchtower version` | Installierte Version anzeigen |
 | `hatchtower reset-password` | Passwort zurücksetzen und Konto entsperren |
-| `hatchtower setup-token` | Neuer Einrichtungscode (nur solange es kein Konto gibt) |
+| `hatchtower setup-token` | Neuer Einrichtungscode, solange es kein Konto gibt |
+| `hatchtower version` | Installierte Version anzeigen |
 
 | Pfad | Inhalt |
 |---|---|
 | `/opt/hatchtower` | Programm |
-| `/etc/hatchtower/hatchtower.env` | Interne Schlüssel – **nie weitergeben** |
+| `/etc/hatchtower/hatchtower.env` | Interne Schlüssel, **nie weitergeben**. Ohne sie sind Sicherungen der Datenbank wertlos |
 | `/var/lib/hatchtower/hatchtower.db` | Datenbank |
-| `/var/backups/hatchtower/` | Datenbank-Sicherungen |
-| `/var/lib/hatchtower-update/` | Status und Protokoll von Updates aus der Weboberfläche, was ein Rollback braucht |
-
+| `/var/backups/hatchtower/` | Sicherungen der Datenbank, 14 Tage |
 </details>
 
-**Fehler melden:** ein GitHub-Issue mit Hatchtower- und Panel-Version und was passiert ist. Niemals API-Keys,
-Passwörter oder `hatchtower.env` posten. Sicherheitsprobleme bitte über [SECURITY.md](SECURITY.md).
+## Sicherheit
 
-## 14. Lizenz
+- **Panel privat lassen.** Nur Hatchtower muss erreichbar sein.
+- **Aus dem Internet nur mit HTTPS** über einen Reverse-Proxy (Caddy, Nginx, Pangolin …). Dessen IP trägst du unter
+  **System → Allgemein** ein. Anleitung: [Reverse-Proxy und Pangolin](docs/reverse-proxy.de.md).
+- **Den Client-Key schützen:** eigener Benutzer, Allowed IPs, Zwei-Faktor-Anmeldung.
+- **Einrichtung gleich abschließen** und nur Rechte vergeben, die jemand braucht.
 
-Hatchtower ist freie Software unter der **GNU Affero General Public License v3.0**, siehe [`LICENSE`](LICENSE).
-Copyright © 2026 skaot1910. Lizenzen der Abhängigkeiten stehen in der Oberfläche unter **Lizenzen**.
+Eingebaut sind Argon2id-Passwort-Hashes, eine Sperre nach Fehlversuchen, CSRF-Schutz, eine strenge Content Security Policy,
+verschlüsselte Keys und eine Rechteprüfung bei jeder Anfrage auf dem Server.
+
+**Sicherheitslücke gefunden?** Bitte vertraulich melden, nicht als Issue: [SECURITY.md](SECURITY.md).
+
+## Häufige Fragen
+
+**Ersetzt Hatchtower mein Panel?** Nein. Nodes, Benutzer und Einstellungen des Panels bleiben dort. Auch Server, die du in
+Hatchtower anlegst, liegen im Panel.
+
+**Geht es mit mehreren Panels oder Nodes?** Eine Installation verbindet sich mit einem Panel und beliebig vielen Nodes.
+
+**Woher kommt die Spielerzahl?** Aus der Abfrage des Spiels (Steam, Minecraft) oder der Konsole, sonst geschätzt aus dem
+Netzwerkverkehr. Die Quelle steht immer dabei.
+
+**Sendet Hatchtower Daten nach Hause?** Nein, es gibt keine Telemetrie. Es spricht nur mit deinem Panel und Wings, deinen
+Gameservern, GitHub (Updates und Spieleliste) und den Webhooks und dem Mailserver, die du einrichtest.
+
+**Hat es mit Watchtower zu tun?** Nein, das ist ein Updater für Docker-Container.
+
+## Lizenz
+
+Freie Software unter der [GNU AGPL v3.0](LICENSE), kostenlos. Copyright © 2026 skaot1910. Die Lizenzen der Abhängigkeiten stehen in
+der Oberfläche unter **Lizenzen**.
 
 <div align="center">
 <sub>Hatchtower ist ein unabhängiges Projekt und gehört nicht zu Pterodactyl, Pelican oder Calagopus.</sub>

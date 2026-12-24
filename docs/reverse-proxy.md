@@ -28,7 +28,7 @@ friends ──HTTPS──▶ reverse proxy / Pangolin ──HTTP──▶ Hatcht
 
 ## Pangolin
 
-1. Install Hatchtower in your home network (LXC, existing server or Docker – see the README).
+1. Install Hatchtower in your home network (Proxmox container or existing server – see the README).
 2. In Pangolin, create a **resource** of type HTTP with a domain such as `games.example.com`.
 3. Target: the site with the Newt connector in your home network, `http://<hatchtower-ip>:8000`.
 4. Optional: Pangolin's own authentication in front. Hatchtower has its own login, so this is not
