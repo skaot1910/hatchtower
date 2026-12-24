@@ -119,6 +119,14 @@ def test_ansicht_fuer_freunde_zeigt_das_gespeicherte(world):
     assert _checked(c.get("/setup?step=friends").text, "default_view") == "full"
 
 
+def test_meldung_nach_dem_starten_ist_uebersetzt(world):
+    _set("UPDATE users SET language = 'en' WHERE id = ?", world.ids["olga"])
+    c = _owner(world)
+    for ident, signal, word in (("srv-a", "stop", "Stop for "), ("srv-b", "restart", "Restart for ")):
+        r = c.post(f"/api/servers/{ident}/power", json={"signal": signal}, headers={"X-CSRF-Token": c.csrf})
+        assert r.json().get("message", "").startswith(word), r.json()
+
+
 # -- Preview, server page ------------------------------------------------------------------------
 
 def test_vorschau_zeigt_ansicht_knoepfe_und_menue_der_person(world):

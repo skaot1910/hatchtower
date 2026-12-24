@@ -330,7 +330,7 @@ async def api_power(request: Request, ident: str):
     if signal in ("start", "restart"):
         app.state.monitor.request_light_sync()   # beim Start übernommene Limits gleich mitlesen
     audit.record(f"power.{signal}", user_id=user.id, username=user.username, ip=ip_of(request), server=ident)
-    return {"ok": True, "message": i18n.t("{action} für {name} an {panel} gesendet.", action=POWER_LABELS[signal], name=server["name"])}
+    return {"ok": True, "message": i18n.t("{action} für {name} an {panel} gesendet.", action=i18n.t(POWER_LABELS[signal]), name=server["name"])}
 
 
 @app.post("/servers/{ident}/eula")

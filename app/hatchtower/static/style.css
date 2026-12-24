@@ -1252,7 +1252,7 @@ a.file-link:hover { color: var(--accent-text); }
 .simple-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .simple-card { gap: 16px; padding: 20px; }
 .simple-card .card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.simple-card .card-title h2 { font-size: 19px; flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simple-card .card-title h2 { font-size: 19px; flex: 0 0 100%; overflow-wrap: anywhere; }
 .simple-card .card-game { font-size: 14px; }
 .simple-card .kv, .simple-join .kv { font-size: 15px; padding: 7px 0; }
 .simple-card .kv > span:first-child, .simple-join .kv > span:first-child { color: var(--muted); }
@@ -1806,7 +1806,7 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
   .dash-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 10px; }
   .dash-head .head-tools { display: contents; }
   .dash-head .dash-title { grid-column: 1; grid-row: 1; min-width: 0; }
-  .dash-head .status-link { grid-column: 2; grid-row: 1; align-self: start; margin-top: 2px; width: min-content; padding: 7px 12px; font-size: 13.5px; line-height: 1.25; text-align: right; }
+  .dash-head .status-link { grid-column: 2; grid-row: 1; align-self: start; margin-top: 2px; width: min-content; min-width: 132px; padding: 7px 12px; font-size: 13.5px; line-height: 1.25; text-align: right; }
   .dash-head .view-switches { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
   .dash-head .monitor-status { grid-column: 1 / -1; }
 }
