@@ -460,12 +460,11 @@ async def server_admin_delete(request: Request, ident: str):
 
 # -- Owner: create servers, ports of the nodes ----------------------------------------------------
 
-@app.get("/admin/servers", response_class=HTMLResponse)
+@app.get("/admin/servers")
 async def admin_servers(request: Request):
-    """All servers in one list, with the way into their settings (Hatchtower) and panel settings."""
-    user = require_owner(request)
-    servers = main.load_servers(user)
-    return render(request, "admin_servers.html", servers=servers, admin_ready=bool(settings.admin_key))
+    """Former list of all servers: the overview has them all, old links and bookmarks end up there."""
+    require_owner(request)
+    return RedirectResponse("/", status_code=303)
 
 
 @app.get("/admin/servers/new", response_class=HTMLResponse)

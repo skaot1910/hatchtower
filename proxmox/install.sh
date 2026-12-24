@@ -111,7 +111,7 @@ say "Creating container $HT_CTID ($HT_HOSTNAME)"
 pct create "$HT_CTID" "$TPL_STORAGE:vztmpl/$TEMPLATE" \
   --hostname "$HT_HOSTNAME" --cores "$HT_CORES" --memory "$HT_RAM" --swap 512 \
   --rootfs "$HT_STORAGE:$HT_DISK" --net0 "$NET" \
-  --unprivileged 1 --features nesting=1 --onboot 1 \
+  --unprivileged 1 --features nesting=1 --onboot 1 --timezone host \
   --description "Hatchtower – web interface for game servers (https://github.com/$REPO)" >/dev/null
 pct start "$HT_CTID"
 

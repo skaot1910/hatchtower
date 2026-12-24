@@ -6,7 +6,7 @@
 <div class="page-head">
   <div>
     <h1>{{ _("Verbindung zu {panel}") }}</h1>
-    <p class="muted">{{ _("Panel, API-Keys, Wings-Server und Modus. Gespeicherte Keys werden nie wieder angezeigt, nur ersetzt.") }} {{ _("Öffentliche Adresse und Reverse-Proxy stehen unter Netzwerk, die Zeitzone unter Community → Erscheinungsbild.") }}</p>
+    <p class="muted">{{ _("Panel, API-Keys, Wings-Server und Modus. Gespeicherte Keys werden nie wieder angezeigt, nur ersetzt.") }} {{ _("Öffentliche Adresse und Reverse-Proxy stehen wie Sprache und Zeitzone unter System → Allgemein.") }}</p>
   </div>
   <a class="btn btn-ghost" href="/admin/connection?check=1">{{ _("Verbindung prüfen") }}</a>
 </div>
@@ -50,6 +50,7 @@
       {% endfor %}
     </tbody>
   </table>
+  <p class="small"><a href="/admin/ports">{{ _("Ports der Nodes ansehen und anlegen") }}</a></p>
   <p class="faint small">{{ _("Konsole, Downloads und Uploads laufen direkt zwischen Hatchtower und Wings. Ist ein Node nicht erreichbar, hilft oft eine andere Wings-Adresse im Assistenten (z. B. die interne IP).") }}</p>
   {% else %}
   <p class="muted">{{ _("Im Panel ist kein Node eingetragen.") }}</p>
@@ -60,7 +61,7 @@
 {% if report %}
 <section class="card">
   <h2 class="card-h">{{ _("Ergebnis der Prüfung") }}</h2>
-  {{ ck.summary(report) }}
+  {{ ck.summary(report, saved=True) }}
   {{ ck.legend(levels) }}
   {{ ck.checks(report, levels, areas) }}
   <h3 class="check-area">{{ _("Was funktioniert") }}</h3>
@@ -85,7 +86,7 @@
   <h2 class="card-h">{{ _("Server-Administration (optional)") }}</h2>
   {% if admin_key_masked %}
   <p><span class="badge badge-ok">{{ _("eingeschaltet") }}</span> {{ _("Admin-Key mit Schreibrechten:") }} <span class="mono">{{ admin_key_masked }}</span></p>
-  <p class="muted small">{{ _("Owner können Server anlegen und unter Server → Ports die Ports der Nodes verwalten. Auf der Seite eines Servers stehen unter „Panel-Einstellungen“ Name, Ressourcen, Ports und Startparameter, jeweils mit dem passenden Recht.") }}{% if settings.read_only %} {{ _("Im Modus „Nur lesen“ ist das alles gesperrt.") }}{% endif %}</p>
+  <p class="muted small">{{ _("Owner können Server anlegen und unter System → Panel die Ports der Nodes verwalten. Auf der Seite eines Servers stehen unter „Panel-Einstellungen“ Name, Ressourcen, Ports und Startparameter, jeweils mit dem passenden Recht.") }}{% if settings.read_only %} {{ _("Im Modus „Nur lesen“ ist das alles gesperrt.") }}{% endif %}</p>
   <form method="post" action="/admin/connection/admin-key/remove" class="inline-form" data-confirm="{{ _("Admin-Key entfernen? Die Server-Administration ist danach gesperrt, alles andere funktioniert weiter.") }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="btn btn-ghost btn-sm" type="submit">{{ _("Admin-Key entfernen") }}</button>

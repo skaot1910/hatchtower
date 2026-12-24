@@ -37,7 +37,7 @@ Freunde ──HTTPS──▶ Reverse-Proxy / Pangolin ──HTTP──▶ Hatcht
    Hatchtower einen gelben Hinweis: *„Hatchtower bekommt Anfragen über einen Reverse-Proxy (IP), der
    nicht eingetragen ist.“* Diese IP ist die Adresse, die Hatchtower als Absender sieht – bei Pangolin
    meist der Rechner, auf dem **Newt** läuft.
-6. Genau diese IP unter **System → Netzwerk → IP des Reverse-Proxys** eintragen. Der Hinweis
+6. Genau diese IP unter **System → Allgemein → IP des Reverse-Proxys** eintragen. Der Hinweis
    verschwindet.
 
 Erst nach Schritt 6 erkennt Hatchtower HTTPS (geschützte Cookies, HSTS) und die echten
@@ -76,7 +76,7 @@ server {
 ```
 
 Traefik und Nginx Proxy Manager funktionieren genauso: ein HTTP-Ziel, keine
-Websocket-Einstellungen nötig. Danach die IP des Proxys unter **System → Netzwerk** eintragen
+Websocket-Einstellungen nötig. Danach die IP des Proxys unter **System → Allgemein** eintragen
 (Schritt 6 oben).
 
 ## Checkliste
@@ -92,7 +92,7 @@ Websocket-Einstellungen nötig. Danach die IP des Proxys unter **System → Netz
 
 | Symptom | Ursache |
 |---|---|
-| Gelber Hinweis „Reverse-Proxy … nicht eingetragen“ | Proxy-IP fehlt unter System → Netzwerk |
+| Gelber Hinweis „Reverse-Proxy … nicht eingetragen“ | Proxy-IP fehlt unter System → Allgemein |
 | Konsole bleibt bei „verbinde …“ | Der Proxy puffert Antworten – Nginx: `proxy_buffering off` |
 | Upload scheitert mit 413 | Upload-Grenze des Proxys – Nginx: `client_max_body_size 201m` |
 | Nach ein paar Fehlversuchen sind alle ausgesperrt | Proxy-IP nicht eingetragen, alle Besucher teilen sich eine IP |

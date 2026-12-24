@@ -1,11 +1,29 @@
 {% extends "base.html" %}
 {% macro pager(p) %}<nav class="pager" aria-label="{{ _("Seiten") }}">{% if p.prev %}<a class="btn btn-ghost btn-sm" href="{{ p.prev }}">{{ _("‹ Zurück") }}</a>{% else %}<span class="btn btn-ghost btn-sm" aria-disabled="true">{{ _("‹ Zurück") }}</span>{% endif %}<span class="small muted">{{ _("Seite {n} von {total}", n=p.page, total=p.pages) }}</span>{% if p.next %}<a class="btn btn-ghost btn-sm" href="{{ p.next }}">{{ _("Weiter ›") }}</a>{% else %}<span class="btn btn-ghost btn-sm" aria-disabled="true">{{ _("Weiter ›") }}</span>{% endif %}</nav>{% endmacro %}
+{% macro restore_table(rows) %}<div class="table-card">
+  <table class="table stack-table">
+    <thead><tr><th>{{ _("Wann") }}</th><th>{{ _("Server") }}</th><th>{{ _("Backup") }}</th><th>{{ _("Wohin") }}</th><th>{{ _("Ergebnis") }}</th></tr></thead>
+    <tbody>
+    {% for x in rows %}
+      <tr>
+        <td class="nowrap faint small">{{ x.at }}{% if x.x.started_name %}<div>{{ x.x.started_name }}</div>{% endif %}</td>
+        <td data-label="{{ _("Server") }}">{{ x.x.server_name or x.x.identifier }}</td>
+        <td data-label="{{ _("Backup") }}">{{ x.x.job_name }}{% if x.backup_at %}<div class="faint small">{{ _("vom {zeit}", zeit=x.backup_at) }}</div>{% endif %}</td>
+        <td data-label="{{ _("Wohin") }}">{% if x.x.mode == 'overwrite' %}{{ _("Ursprünglicher Ort") }}{% else %}<span class="mono">{{ x.x.dest }}</span>{% endif %}</td>
+        <td data-label="{{ _("Ergebnis") }}"><span class="backup-status backup-status-{{ x.x.status }}">{{ x.status }}</span>{% if x.x.files %}<div class="faint small">{{ _("{n} Dateien", n=x.x.files) }}</div>{% endif %}{% if x.x.detail %}<div class="faint small backup-detail">{{ x.x.detail }}</div>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endmacro %}
 {% block title %}{{ _("Backups") }} · {{ brand.name }}{% endblock %}
 {% block content %}
 {% import "_backup_kinds.html" as bk %}
 {% if from_server %}<a class="backlink" href="/servers/{{ from_server.identifier }}">← {{ from_server.name }}</a>{% endif %}
 <div class="page-head">
   <div><h1>{{ _("Backups") }}</h1><p class="muted">{{ _("Hatchtower liest die Dateien über {panel} und legt sie als ZIP ab – eine Datei pro Server und Lauf. Mehrere Backups laufen nacheinander.") }}</p></div>
+  {% if can_create and tab != "/admin/backups/new" %}<div class="head-tools"><a class="btn btn-primary" href="/admin/backups/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuer Job für {name}", name=from_server.name) if from_server else _("Neuer Job") }}</a></div>{% endif %}
 </div>
 {% if tab == "/admin/backups" %}
 <details class="legend backup-help">
@@ -21,7 +39,7 @@
   </ol>
 </details>
 {% endif %}
-{% if settings.read_only %}<div class="alert">{{ _("Der Manager ist im Read-Only-Modus. Backups laufen trotzdem, nur Jobs, die den Server vorher stoppen, schlagen fehl.") }}</div>{% endif %}
+{% if settings.read_only %}<div class="alert">{{ _("Hatchtower steht auf „Nur lesen“. Backups laufen trotzdem, nur Jobs, die den Server vorher stoppen, schlagen fehl.") }}</div>{% endif %}
 
 {% if finished %}
 <section class="backup-results" id="backup-results" role="status">
@@ -183,9 +201,7 @@
   {% else %}<p class="faint">{{ _("Noch keine Backup-Jobs.") }}</p>{% endif %}
 
   {% if direct_gaps %}<p class="alert small">{{ _("Direktdownload ist für dich freigegeben bei: {servers}. Dafür gibt es aber noch keinen Direktdownload-Job – bitte einen Owner, einen anzulegen.", servers=direct_gaps|join(", ")) }}</p>{% endif %}
-  {% if owner_direct_gaps %}<div class="alert small">{{ _("Diese Benutzer haben das Recht „Direktdownload aus dem Livesystem“, aber keinen Direktdownload-Job, den sie damit ausführen können. Lege einen Job ohne Ziel mit dem Server an:") }}<ul>{% for g in owner_direct_gaps %}<li>{{ g }}</li>{% endfor %}</ul></div>{% endif %}
-
-  {% if can_create %}<p class="small"><a href="/admin/backups/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuen Backup-Job für {name} anlegen", name=from_server.name) if from_server else _("Neuen Backup-Job anlegen") }}</a></p>{% endif %}
+  {% if owner_direct_gaps %}<div class="alert small">{{ _("Diese Benutzer haben das Recht „Direktdownload vom Server“, aber keinen Direktdownload-Job, den sie damit ausführen können. Lege einen Job ohne Ziel mit dem Server an:") }}<ul>{% for g in owner_direct_gaps %}<li>{{ g }}</li>{% endfor %}</ul></div>{% endif %}
 </section>
 {% endif %}
 
@@ -217,7 +233,7 @@
         <label>{{ _("Ziel") }}
           <select name="target_id" data-job-target>
             {% for t in targets %}<option value="{{ t.id }}">{{ t.name }} ({{ t.path }})</option>{% endfor %}
-            <option value="">{{ _("Direktdownload aus dem Livesystem (nur von Hand, wird nicht gespeichert)") }}</option>
+            <option value="">{{ _("Direktdownload vom Server (nur von Hand, wird nicht gespeichert)") }}</option>
           </select>
         </label>
       </div>
@@ -310,7 +326,9 @@
   </div>
   {% if runs_pager %}{{ pager(runs_pager) }}{% endif %}
   {% elif runs_total %}<p class="faint">{{ _("Kein Backup passt zum Filter.") }}</p>
-  {% else %}<p class="faint">{{ _("Noch keine Backups gelaufen.") }}</p>{% endif %}
+  {% elif has_targets %}<p class="muted">{{ _("Noch keine Backups gelaufen.") }}{% if can_create %} {{ _("Ein Backup-Job legt fest, was wann gesichert wird.") }} <a href="/admin/backups">{{ _("Zu den Jobs") }}</a>{% endif %}</p>
+  {% else %}<p class="muted">{{ _("Noch keine Backups gelaufen.") }} {{ _("Zuerst braucht Hatchtower ein Backup-Ziel, also ein Laufwerk oder eine Netzwerkfreigabe. Danach legt ein Job fest, was wann gesichert wird.") }}{% if not user.is_owner %} {{ _("Ein Owner kann eins anlegen.") }}{% endif %}</p>
+  {% if user.is_owner %}<p><a class="btn btn-primary btn-sm" href="/admin/backups/targets">{{ _("Backup-Ziel anlegen") }}</a></p>{% endif %}{% endif %}
 </section>
 
 <section class="card" id="panel-backups">
@@ -340,6 +358,14 @@
   </div>
   {% else %}<p class="faint">{{ _("{panel} hat für deine Server noch keine Backups angelegt.", panel=panel_name) }}</p>{% endif %}
 </section>
+
+{% if latest_restores %}
+<section class="card" id="wiederherstellungen">
+  <h2 class="card-h">{{ _("Letzte Wiederherstellungen") }}</h2>
+  {{ restore_table(latest_restores) }}
+  {% if restores_more %}<p class="small"><a href="/admin/backups/restores{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Alle Wiederherstellungen anzeigen") }}</a></p>{% endif %}
+</section>
+{% endif %}
 {% endif %}
 
 {% if tab == "/admin/backups/downloads" %}
@@ -375,7 +401,7 @@
 {% if plain_http %}<p class="faint small download-http-note">{{ _("Hinweis: Hatchtower läuft hier über http:// ohne Verschlüsselung. Browser warnen deshalb bei jedem Download („unsicherer Download“) – die Datei ist in Ordnung, du kannst sie behalten. Mit HTTPS, z. B. über einen Reverse-Proxy, verschwindet die Warnung.") }}</p>{% endif %}
 <section class="card" id="verlauf">
   <h2 class="card-h">{{ _("Download-Verlauf") }}</h2>
-  <p class="faint small">{{ _("Wer wann was heruntergeladen hat: Direktdownloads aus dem Livesystem und gespeicherte Backups. Gespeicherte Backups reichen so weit zurück, wie das Audit-Log aufbewahrt wird.") }}</p>
+  <p class="faint small">{{ _("Wer wann was heruntergeladen hat: Direktdownloads vom Server und gespeicherte Backups. Gespeicherte Backups reichen so weit zurück, wie das Audit-Log aufbewahrt wird.") }}</p>
   {% if history_total %}
   <form method="get" action="/admin/backups/downloads" class="filters list-filter">
     <label class="sr-only" for="f-kind">{{ _("Art") }}</label>
@@ -426,22 +452,7 @@
     <span class="faint small list-count">{{ _("{n} von {total}", n=restores_count, total=restores_total) }}</span>
   </form>
   {% if restores %}
-  <div class="table-card">
-  <table class="table stack-table">
-    <thead><tr><th>{{ _("Wann") }}</th><th>{{ _("Server") }}</th><th>{{ _("Backup") }}</th><th>{{ _("Wohin") }}</th><th>{{ _("Ergebnis") }}</th></tr></thead>
-    <tbody>
-    {% for x in restores %}
-      <tr>
-        <td class="nowrap faint small">{{ x.at }}{% if x.x.started_name %}<div>{{ x.x.started_name }}</div>{% endif %}</td>
-        <td data-label="{{ _("Server") }}">{{ x.x.server_name or x.x.identifier }}</td>
-        <td data-label="{{ _("Backup") }}">{{ x.x.job_name }}{% if x.backup_at %}<div class="faint small">{{ _("vom {zeit}", zeit=x.backup_at) }}</div>{% endif %}</td>
-        <td data-label="{{ _("Wohin") }}">{% if x.x.mode == 'overwrite' %}{{ _("Ursprünglicher Ort") }}{% else %}<span class="mono">{{ x.x.dest }}</span>{% endif %}</td>
-        <td data-label="{{ _("Ergebnis") }}"><span class="backup-status backup-status-{{ x.x.status }}">{{ x.status }}</span>{% if x.x.files %}<div class="faint small">{{ _("{n} Dateien", n=x.x.files) }}</div>{% endif %}{% if x.x.detail %}<div class="faint small backup-detail">{{ x.x.detail }}</div>{% endif %}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
+  {{ restore_table(restores) }}
   {% if restores_pager %}{{ pager(restores_pager) }}{% endif %}
   {% else %}<p class="faint">{{ _("Keine Wiederherstellung passt zum Filter.") }}</p>{% endif %}
   {% else %}<p class="faint">{{ _("Noch keine Wiederherstellungen.") }}</p>{% endif %}

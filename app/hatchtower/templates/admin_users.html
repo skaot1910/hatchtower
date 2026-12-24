@@ -3,7 +3,7 @@
 {% macro section_name(title) %}{% if title == "Owner" %}{{ _("Owner") }}{% elif title == "Deaktiviert" %}{{ _("Deaktiviert") }}{% else %}{{ _("Rolle|Benutzer") }}{% endif %}{% endmacro %}
 {% block content %}
 <div class="page-head">
-  <div><h1>{{ _("Benutzer") }}</h1><p class="muted">{{ _("Benutzer des Managers. {panel}-Konten sind davon unabhängig.") }}</p></div>
+  <div><h1>{{ _("Benutzer") }}</h1><p class="muted">{{ _("Benutzer von Hatchtower. {panel}-Konten sind davon unabhängig.") }}</p></div>
   <div class="head-actions">
     {% if invite_count %}<a class="chip chip-sm" href="/admin/users/new#offen">{{ _("{n} offene Einladungen", n=invite_count) if invite_count != 1 else _("1 offene Einladung") }}</a>{% endif %}
     <a class="btn btn-primary" href="/admin/users/new">{{ _("Benutzer hinzufügen") }}</a>

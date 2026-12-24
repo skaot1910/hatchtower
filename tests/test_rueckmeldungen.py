@@ -117,13 +117,13 @@ def test_vorschau_zeigt_ansicht_knoepfe_und_menue_der_person(world):
     _set("UPDATE users SET view_mode = 'simple' WHERE id = ?", uid)
     page = _owner(world).get(f"/?als={uid}").text
     assert "simple-card" in page and 'class="pbtn pbtn-start" disabled' in page
-    assert 'href="/admin/servers"' not in page and f'href="/admin/users/{uid}">Vorschau beenden' in page
+    assert 'href="/admin/system"' not in page and f'href="/admin/users/{uid}">Vorschau beenden' in page
 
 
 def test_serverseite_fuehrt_zu_backups_zeitplaenen_und_einstellungen(world):
     c = _owner(world)
     page = c.get("/servers/srv-a").text
-    for href in ("/servers/srv-a/files", "/admin/backups?jserver=srv-a", "/admin/automation?server=srv-a",
+    for href in ("/servers/srv-a/files", "/admin/backups/stored?server=srv-a", "/admin/automation?server=srv-a",
                  "/servers/srv-a/settings"):
         assert f'<a href="{href}">' in page, href
     assert 'aria-current="page">Dateien' in c.get("/servers/srv-a/files").text

@@ -154,7 +154,7 @@ def test_server_tabs_lead_to_files_backups_and_schedules(owner, target):
     tabs = owner.locator(".server-tabs")
     tabs.locator("a[data-tab-link=konsole]").click()
     expect(owner.locator("#konsole")).to_be_visible()
-    for part in ("/files", f"/admin/automation?server={target.server}", f"/admin/backups?jserver={target.server}"):
+    for part in ("/files", f"/admin/automation?server={target.server}", f"/admin/backups/stored?server={target.server}"):
         owner.goto(f"/servers/{target.server}")
         tabs.locator(f"a[href$='{part}']").click()
         owner.locator(f"a.backlink[href='/servers/{target.server}']").click()

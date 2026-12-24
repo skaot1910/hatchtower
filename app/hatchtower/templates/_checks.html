@@ -37,7 +37,7 @@
   {% if key in report.skipped %}
   <h3 class="check-area">{{ _(label) }}</h3>
   <p class="faint small">{{ _("Nicht geprüft – erst den Fehler oben beheben.") if key != 'client' or report.errors else _("Noch nicht geprüft – der Key fehlt noch.") }}</p>
-  {% elif items %}
+  {% elif items and (show_ok or items[0].level != 'ok') %}
   <h3 class="check-area">{{ _(label) }}</h3>
   <ul class="check-list">
     {% for c in items if show_ok or c.level != 'ok' %}
@@ -48,13 +48,13 @@
 {% endfor %}
 {% endmacro %}
 
-{% macro summary(report) %}
+{% macro summary(report, saved=False) %}
 {% if report.errors %}
 <div class="check-summary level-error" role="alert"><strong>{{ _("{n} Fehler", n=report.errors) }}</strong> – {{ _("so funktioniert die Verbindung nicht. Die Lösungsschritte stehen bei jedem Punkt.") }}{% if report.warnings %} {{ _("Dazu {n} Warnung(en).", n=report.warnings) }}{% endif %}</div>
 {% elif report.skipped %}
 <div class="check-summary level-optional" role="status">{{ _("Noch nicht alles geprüft. Gib die fehlenden Angaben in den nächsten Schritten ein.") }}</div>
 {% elif report.warnings %}
-<div class="check-summary level-warning" role="status"><strong>{{ _("{n} Warnung(en)", n=report.warnings) }}</strong> – {{ _("Hatchtower funktioniert, aber einiges ist eingeschränkt. Du kannst trotzdem speichern und es später beheben.") }}</div>
+<div class="check-summary level-warning" role="status"><strong>{{ _("{n} Warnung(en)", n=report.warnings) }}</strong> – {{ _("Hatchtower funktioniert, aber einiges ist eingeschränkt.") }} {{ _("Du kannst es jederzeit später beheben.") if saved else _("Du kannst trotzdem speichern und es später beheben.") }}</div>
 {% else %}
 <div class="check-summary level-ok" role="status"><strong>{{ _("Alles in Ordnung.") }}</strong> {{ _("Alle Prüfungen sind bestanden.") }}</div>
 {% endif %}

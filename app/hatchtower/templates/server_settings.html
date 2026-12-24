@@ -8,7 +8,7 @@
 <div class="page-head">
   <div>
     <h1>{{ _("{name} verwalten", name=server.name) }}</h1>
-    <p class="muted">{{ _("Diese Angaben speichert nur der Manager. {panel} wird dadurch nicht verändert.") }}</p>
+    <p class="muted">{{ _("Diese Angaben speichert nur Hatchtower. {panel} wird dadurch nicht verändert.") }}</p>
   </div>
   {{ st.settings_switch(server, "settings") }}
 </div>
@@ -32,7 +32,7 @@
           <button class="btn btn-ghost btn-sm" type="submit">{{ _("Logo entfernen") }}</button>
         </form>
         {% endif %}
-        <p class="faint small">{{ _("Ohne Logo zeigt der Manager das Monogramm „{mono}“.", mono=server.monogram) }}</p>
+        <p class="faint small">{{ _("Ohne Logo zeigt Hatchtower das Monogramm „{mono}“.", mono=server.monogram) }}</p>
       </div>
     </div>
   </section>

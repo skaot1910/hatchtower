@@ -37,10 +37,10 @@ PERMISSIONS: tuple[Permission, ...] = (
                "Den Reiter „Spieler“ sehen: ob gerade jemand auf dem Server ist, woran das erkannt wird, und den"
                " Verlauf. Die Namen der Spieler sind darin zu sehen.", requires=("server.view",)),
     Permission("server.manage", "Server verwalten", "Allgemein",
-               "Logo, Ingame-Servername, Passwort und öffentliche Adresse im Manager pflegen.", requires=("server.view",)),
-    Permission("power.start", "Start", "Steuerung", "Server starten.", write=True, requires=("server.view",)),
-    Permission("power.stop", "Stop", "Steuerung", "Server stoppen.", write=True, requires=("server.view",)),
-    Permission("power.restart", "Restart", "Steuerung", "Server neu starten.", write=True, requires=("server.view",)),
+               "Logo, Ingame-Servername, Passwort und öffentliche Adresse in Hatchtower pflegen.", requires=("server.view",)),
+    Permission("power.start", "Starten", "Steuerung", "Server starten.", write=True, requires=("server.view",)),
+    Permission("power.stop", "Stoppen", "Steuerung", "Server stoppen.", write=True, requires=("server.view",)),
+    Permission("power.restart", "Neu starten", "Steuerung", "Server neu starten.", write=True, requires=("server.view",)),
     Permission("console.read", "Konsole lesen", "Konsole", "Das Live-Log mitlesen.", requires=("server.view",)),
     Permission("console.command", "Befehle senden", "Konsole", "Befehle in die Konsole schreiben.",
                write=True, requires=("server.view", "console.read"),
@@ -61,7 +61,7 @@ PERMISSIONS: tuple[Permission, ...] = (
                requires=("server.view", "sftp.view")),
     Permission("sftp.delete", "Löschen", "Dateien", "Dateien und Ordner löschen.", write=True,
                requires=("server.view", "sftp.view")),
-    Permission("automation.manage", "Automationen verwalten", "Automationen",
+    Permission("automation.manage", "Zeitpläne verwalten", "Zeitpläne",
                "Zeitpläne für diesen Server anlegen, pausieren und löschen und den Neustart nach Absturz ein- oder"
                " ausschalten. Als Aktion stehen nur die Steuerrechte zur Verfügung, die der Benutzer selbst hat.",
                write=True, requires=("server.view",)),
@@ -96,7 +96,7 @@ PERMISSIONS: tuple[Permission, ...] = (
                " mehreren Servern nur, wenn das Recht für alle gilt;"
                " Stoppen vor dem Backup nur mit den Steuerrechten dazu.",
                requires=("server.view", "backups.view", "backups.list", "sftp.view")),
-    Permission("backups.direct", "Direktdownload aus dem Livesystem", "Direktdownload",
+    Permission("backups.direct", "Direktdownload vom Server", "Direktdownload",
                "Direktdownload-Jobs (Jobs ohne Backup-Ziel) für diesen Server ausführen: Hatchtower liest den"
                " aktuellen Stand der Dateien direkt vom laufenden Server und lädt ihn als ZIP auf das eigene Gerät."
                " Gespeichert wird dabei nichts. Den Job legt ein Owner oder wer Backup-Jobs verwalten darf an; Jobs,"
@@ -197,7 +197,7 @@ class UserContext:
 # Welche Steuerrechte ein Backup-Job braucht, der den Server vorher stoppt
 BACKUP_STOP_NEEDS = {"none": (), "stop": ("power.stop",), "restart": ("power.stop", "power.start")}
 
-GROUP_ORDER = ("Allgemein", "Steuerung", "Konsole", "Dateien", "Automationen", "Backups", "Direktdownload",
+GROUP_ORDER = ("Allgemein", "Steuerung", "Konsole", "Dateien", "Zeitpläne", "Backups", "Direktdownload",
                "Administration")
 
 

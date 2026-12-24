@@ -55,17 +55,15 @@
   {% macro nav_link(href, label, on) %}<a href="{{ href }}"{% if on %} class="active" aria-current="page"{% endif %}>{{ label }}{% if caller %}{{ caller() }}{% endif %}</a>{% endmacro %}
   {% set here_path = request.url.path %}
   <nav class="nav" aria-label="{{ _("Navigation") }}">
-    {% if nav_user.is_owner %}<span class="nav-label">{{ _("Betrieb") }}</span>{% endif %}
-    {{ nav_link("/", _("Übersicht"), here_path == "/") }}
+    {{ nav_link("/", _("Navigation|Server"), here_path == "/" or here_path.startswith(("/servers/", "/admin/servers", "/admin/eggs"))) }}
     {% if nav_user.can_automate %}
-    {{ nav_link("/admin/automation", _("Automationen"), here_path.startswith("/admin/automation")) }}
+    {{ nav_link("/admin/automation", _("Zeitpläne"), here_path.startswith("/admin/automation")) }}
     {% endif %}
     {% if nav_user.can_backup %}
-    {{ nav_link("/admin/backups", _("Backups"), here_path.startswith("/admin/backups")) }}
+    {{ nav_link("/admin/backups/stored" if nav_user.can_any("backups.list") else "/admin/backups", _("Backups"), here_path.startswith("/admin/backups")) }}
     {% endif %}
     {% if nav_user.is_owner %}
     <span class="nav-label">{{ _("Verwaltung") }}</span>
-    {{ nav_link("/admin/servers", _("Navigation|Server"), nav_section == "servers") }}
     {{ nav_link("/admin/users", _("Benutzer"), nav_section == "users") }}
     {{ nav_link("/admin/appearance", _("Community"), nav_section == "appearance") }}
     {% call nav_link("/admin/updates" if update_available else "/admin/system", _("System"), nav_section == "system") %}{% if update_available %} <span class="nav-dot" title="{{ _("Neue Version verfügbar") }}"></span>{% endif %}{% endcall %}
@@ -109,8 +107,8 @@
   {% endfor %}
   {% if proxy_warning %}
   <div class="announcement announcement-warn" role="alert">
-    <span class="announcement-text">{{ _("Hatchtower bekommt Anfragen über einen Reverse-Proxy ({ip}), der nicht eingetragen ist. Dadurch werden HTTPS und die echten Besucher-IPs nicht erkannt: Cookies sind ungeschützt, und Fehlversuche eines Besuchers sperren alle aus. Trag die IP unter System → Netzwerk ein, aber nur, wenn das wirklich dein Proxy ist.", ip=proxy_warning) }}</span>
-    <a class="btn btn-sm" href="/admin/network">{{ _("Zum Netzwerk") }}</a>
+    <span class="announcement-text">{{ _("Hatchtower bekommt Anfragen über einen Reverse-Proxy ({ip}), der nicht eingetragen ist. Dadurch werden HTTPS und die echten Besucher-IPs nicht erkannt: Cookies sind ungeschützt, und Fehlversuche eines Besuchers sperren alle aus. Trag die IP unter System → Allgemein ein, aber nur, wenn das wirklich dein Proxy ist.", ip=proxy_warning) }}</span>
+    <a class="btn btn-sm" href="/admin/network#adressen">{{ _("Zu den Adressen") }}</a>
   </div>
   {% endif %}
   {% if flash_error %}<div class="alert" role="alert" data-flash-error>{{ flash_error }}</div>{% endif %}

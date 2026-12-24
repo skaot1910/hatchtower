@@ -1269,7 +1269,7 @@ class BackupManager:
         if state == "offline":
             return
         if self.settings.read_only:
-            raise BackupError(i18n.t("Stoppen vor dem Backup ist im Read-Only-Modus nicht möglich."))
+            raise BackupError(i18n.t("Stoppen vor dem Backup ist im Modus „Nur lesen“ nicht möglich."))
         if job["warn_minutes"] and job["warn_command"] and state == "running":
             minutes = int(job["warn_minutes"])
             text = job["warn_command"].replace("{minuten}", str(minutes)).replace("{minutes}", str(minutes))
@@ -1297,7 +1297,7 @@ class BackupManager:
             return
         if self.settings.read_only:
             audit.record("backup.save", result="error", username=ACTOR, ip="intern", server=rs.ident,
-                         detail=f"{job['name']}: {i18n.t('Read-Only-Modus')}")
+                         detail=f"{job['name']}: {i18n.t('Modus „Nur lesen“')}")
             return
         try:
             await self.client.command(rs.ident, command)
@@ -1472,7 +1472,7 @@ class BackupManager:
         if busy:
             raise BackupError(busy)
         if self.settings.read_only:
-            raise BackupError(i18n.t("Im Read-Only-Modus lässt sich nichts wiederherstellen."))
+            raise BackupError(i18n.t("Im Modus „Nur lesen“ lässt sich nichts wiederherstellen."))
         target = load_target(run["target_id"])
         if not run["file"] or target is None:
             raise BackupError(i18n.t("Diese Backup-Datei gibt es nicht mehr."))

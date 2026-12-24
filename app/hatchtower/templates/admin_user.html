@@ -40,7 +40,7 @@
   </div>
 
   {% if not groups %}
-  <div class="hint">{{ _("Du hast noch keine Rechtegruppen.") }} <a href="/admin/groups">{{ _("Gruppe anlegen") }}</a> {{ _("z. B. „Moderator“ mit Sehen, Konsole lesen und Restart. Individuelle Rechte gehen auch ohne Gruppe.") }}</div>
+  <div class="hint">{{ _("Du hast noch keine Rechtegruppen.") }} <a href="/admin/groups">{{ _("Gruppe anlegen") }}</a> {{ _("z. B. „Moderator“ mit Sehen, Konsole lesen und Neu starten. Individuelle Rechte gehen auch ohne Gruppe.") }}</div>
   {% endif %}
 
   <form method="post" action="/admin/users/{{ target.id }}/permissions" id="perm-form"

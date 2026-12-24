@@ -208,7 +208,7 @@
     {% set rw = c.mode == 'read-write' or (full and c.first_options) %}
     <label class="mode-option">
       <input type="radio" name="mode" value="read-write" {% if rw %}checked{% endif %}>
-      <span><strong>{{ _("Lesen und steuern") }}{% if full %} <span class="tag tag-good">{{ _("Empfohlen") }}</span>{% endif %}</strong><span class="faint small">{{ _("Zusätzlich Start, Stop, Restart, Konsolenbefehle, Dateien ändern und Automationen, jeweils nur mit dem passenden Recht.") }}</span></span>
+      <span><strong>{{ _("Lesen und steuern") }}{% if full %} <span class="tag tag-good">{{ _("Empfohlen") }}</span>{% endif %}</strong><span class="faint small">{{ _("Zusätzlich starten, stoppen, neu starten, Konsolenbefehle, Dateien ändern und Zeitpläne, jeweils nur mit dem passenden Recht.") }}</span></span>
     </label>
     <label class="mode-option">
       <input type="radio" name="mode" value="read-only" {% if not rw %}checked{% endif %}>

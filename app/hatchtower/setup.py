@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from . import db
 from .config import DB_KEYS, Settings
 from .i18n import t
-from .panels import make_client
+from .panels import PANELS, make_client
 from .ptero import PteroClient, PteroError
 
 TOKEN_KEY = "setup_token_hash"
@@ -89,6 +89,29 @@ def clear_setup_token() -> None:
 
 
 # -- Eingaben prüfen ----------------------------------------------------------------
+
+def is_local_name(host: str) -> bool:
+    try:
+        return bool(ipaddress.ip_address(host))
+    except ValueError:
+        return "." not in host or host.endswith((".local", ".lan", ".home", ".internal", ".box"))
+
+
+def tidy_url(url: str) -> str:
+    """Panel address the way people paste it: adds a missing http(s):// and drops everything after the host
+    (e.g. "/admin/api" copied from the browser). Other schemes stay as they are, the check then explains them."""
+    url = url.strip().rstrip("/")
+    try:
+        if url and "://" not in url:
+            host = urlsplit(f"//{url}").hostname or ""
+            url = f"{'http' if is_local_name(host) else 'https'}://{url}"
+        parts = urlsplit(url)
+    except ValueError:                  # broken IPv6 address: nothing the check could use
+        return ""
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return url
+    return f"{parts.scheme}://{parts.netloc}"
+
 
 def normalize_url(url: str) -> str | None:
     url = url.strip().rstrip("/")
@@ -248,6 +271,7 @@ def save_values(values: dict[str, str], vault, user_id: int | None) -> None:
 # bleibt davon unberührt.
 
 DRAFT_MINUTES = 30
+DRAFT_PANEL_KEY = "setup_draft_panel"       # "<panel> <address>" of the first setup, so only the keys expire
 _drafts: dict[int, dict] = {}
 
 
@@ -265,8 +289,13 @@ def draft_get(user_id: int) -> dict | None:
 
 def draft_start(user_id: int, settings: Settings, vault) -> dict:
     """Neuer Entwurf auf Basis der gespeicherten Verbindung (gespeicherte Keys bleiben, bis man sie ersetzt)."""
+    panel_type, url = settings.panel_type, settings.pterodactyl_url
+    if not settings.configured:                # first setup: panel and address of an expired draft, never its keys
+        kept = db.get_setting(DRAFT_PANEL_KEY).split(" ", 1)
+        if len(kept) == 2 and kept[0] in PANELS:
+            panel_type, url = kept
     draft = {
-        "panel_type": settings.panel_type, "url": settings.pterodactyl_url,
+        "panel_type": panel_type, "url": url,
         "app_key": vault.encrypt(settings.app_key) if settings.app_key else "",
         "client_key": vault.encrypt(settings.client_key) if settings.client_key and not settings.panel.single_key else "",
         "node_overrides": dict(settings.node_overrides),
@@ -276,10 +305,6 @@ def draft_start(user_id: int, settings: Settings, vault) -> dict:
     }
     _drafts[user_id] = draft
     return draft
-
-
-def draft_for(user_id: int, settings: Settings, vault) -> dict:
-    return draft_get(user_id) or draft_start(user_id, settings, vault)
 
 
 def same_origin_for_keys(old_url: str, new_url: str) -> bool:
@@ -333,5 +358,10 @@ def draft_candidate(draft: dict, vault):
                      node_overrides=dict(draft["node_overrides"]))
 
 
+def draft_keep_panel(draft: dict) -> None:
+    db.set_setting(DRAFT_PANEL_KEY, f"{draft['panel_type']} {draft['url']}", None)
+
+
 def draft_clear(user_id: int) -> None:
     _drafts.pop(user_id, None)
+    db.set_setting(DRAFT_PANEL_KEY, "", None)

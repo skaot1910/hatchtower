@@ -12,7 +12,7 @@
   <div class="server-head-main">
     <div class="title-row"><h1>{{ server.name }}</h1>{{ c.state_pill(server) }}</div>
     {% if not simple_view %}<div class="faint">{{ server.egg }} · {{ _("Kennung") }} {{ server.identifier }}{% if server.has_public_address and server.internal_address %} · {{ _("intern") }} {{ server.internal_address }}{% endif %}</div>
-    {% if server.tags %}<div class="tags">{% for t in server.tags %}<span class="tag">#{{ t }}</span>{% endfor %}</div>{% endif %}{% endif %}
+    {% if server.tags %}<div class="tags">{% for t in server.tags %}<span class="tag">#{{ t }}</span>{% endfor %}</div>{% endif %}{% else %}<div class="faint">{{ server.egg }}</div>{% endif %}
     <div class="actions">
       <button type="button" class="chip chip-fav" data-fav="{{ server.identifier }}" aria-pressed="{{ 'true' if server.favorite else 'false' }}" title="{{ _("Als Favorit oben anheften") }}" aria-label="{{ _("Als Favorit oben anheften") }}">{{ ic.icon("star") }}</button>
       {% if simple_view and server.can_files %}<a class="chip" href="/servers/{{ server.identifier }}/files">{{ _("Dateien") }}</a>{% endif %}
@@ -55,7 +55,7 @@
   {% if welcome.ports %}
   <p class="small">{{ _("Damit Freunde von außerhalb deines Netzes mitspielen können, leite im Router diese Ports an den Rechner {ip} weiter: {ports} ({protokoll}). Zu Hause z. B. FRITZ!Box: Internet → Freigaben → Portfreigaben; auf einem VPS die Firewall öffnen.", ip=welcome.node_ip or '–', ports=welcome.ports|join(', '), protokoll=welcome.protocol) }}</p>
   {% endif %}
-  {% if welcome.public_missing and welcome.owner %}<p class="small">{{ _("Noch keine öffentliche Adresse eingetragen – oben steht deshalb die Adresse im Heimnetz.") }} <a href="/admin/network">{{ _("Öffentliche Adresse eintragen") }}</a></p>{% endif %}
+  {% if welcome.public_missing and welcome.owner %}<p class="small">{{ _("Noch keine öffentliche Adresse eingetragen – oben steht deshalb die Adresse im Heimnetz.") }} <a href="/admin/network#adressen">{{ _("Öffentliche Adresse eintragen") }}</a></p>{% endif %}
   <h3 class="check-area">{{ _("Nächste Schritte") }}</h3>
   <ul class="next-steps small">
     {% if welcome.owner %}<li><a href="/admin/users/new">{{ _("Freunde einladen,") }}</a> {{ _("die den Server selbst starten und neu starten dürfen. Zum reinen Mitspielen reicht die Adresse oben.") }}</li>
@@ -143,7 +143,7 @@
     <input name="command" maxlength="500" placeholder="{{ _("Befehl an den Server senden") }}" aria-label="{{ _("Befehl") }}" spellcheck="false">
     <button class="btn btn-primary btn-sm" type="submit">{{ _("Senden") }}</button>
   </form>
-  {% elif settings.read_only %}<p class="faint small">{{ _("Read-only: Die Konsole kann nur mitgelesen werden.") }}</p>{% endif %}
+  {% elif settings.read_only %}<p class="faint small">{{ _("Nur lesen: Die Konsole kann nur mitgelesen werden.") }}</p>{% endif %}
 </section>
 {% endif %}
 {% if server.can_archive and not simple_view %}

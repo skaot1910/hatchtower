@@ -50,7 +50,7 @@ async def dashboard(request: Request, als: int | None = None):
     servers = load_servers(view_user)
     down = app.state.monitor.down_since
     return render(request, "dashboard.html", servers=servers, preview=preview, preview_id=als,
-                  simple_view=simple_view(view_user), nav_user=view_user,
+                  simple_view=simple_view(view_user), nav_user=view_user, many_servers=MANY_SERVERS,
                   first_steps=first_steps(servers) if user.is_owner and not preview else None,
                   new_servers=pending_reviews() if user.is_owner and not preview else [],
                   new_users=pending_users() if user.is_owner and not preview else [],
@@ -58,6 +58,7 @@ async def dashboard(request: Request, als: int | None = None):
 
 
 FIRST_STEPS_HIDDEN = "first_steps_hidden"
+MANY_SERVERS = 7        # from here on the overview offers search, sorting, filters and "select all"
 
 
 def first_steps(servers: list) -> list[dict] | None:
@@ -78,7 +79,7 @@ def first_steps(servers: list) -> list[dict] | None:
          "href": "/admin/connection#admin-key"},
         {"done": bool(servers), "text": i18n.t("Ersten Server anlegen"), "href": "/admin/servers/new"},
         {"done": bool(db.get_setting("public_host")), "text": i18n.t("Öffentliche Adresse eintragen, damit Spieler die richtige Adresse sehen"),
-         "href": "/admin/network"},
+         "href": "/admin/network#adressen"},
         {"done": jobs > 0, "text": i18n.t("Backups einrichten"),
          "href": "/admin/backups/new" if targets else "/admin/backups/targets"},
         {"done": users > 1, "text": i18n.t("Freunde einladen"), "href": "/admin/users/new"},
@@ -275,7 +276,7 @@ async def console_sse(request: Request, ident: str):
 
 # -- Steuerung: Start, Stop, Restart, Befehle ---------------------------------
 
-POWER_LABELS = {"start": "Start", "stop": "Stop", "restart": "Restart", "kill": "Kill"}
+POWER_LABELS = {"start": "Start", "stop": "Stopp", "restart": "Neustart", "kill": "Kill"}
 POWER_COOLDOWN = 5.0
 _power_last: dict[str, float] = {}
 

@@ -177,9 +177,7 @@ async def admin_appearance(request: Request):
     require_owner(request)
     return render(request, "admin_appearance.html", themes=themes.THEMES,
                   default_theme=themes.valid(db.get_setting("default_theme")) or themes.DEFAULT,
-                  default_view=db.get_setting("default_view", "full"),
-                  default_language=i18n.valid(db.get_setting("default_language")) or i18n.DEFAULT,
-                  timezones=setup.timezone_choices(), timezone=settings.timezone)
+                  default_view=db.get_setting("default_view", "full"))
 
 
 @app.post("/admin/appearance/locale")
@@ -189,7 +187,7 @@ async def admin_appearance_locale(request: Request, default_language: str = Form
     await check_csrf(request)
     zone = timezone_.strip()
     if not setup.valid_timezone(zone):
-        return fail("/admin/appearance#sprache-zeit", "Bitte eine Zeitzone aus der Liste wählen")
+        return fail("/admin/network#sprache-zeit", "Bitte eine Zeitzone aus der Liste wählen")
     if i18n.valid(default_language):
         db.set_setting("default_language", default_language, owner.id)
     old_zone = settings.timezone
@@ -197,4 +195,4 @@ async def admin_appearance_locale(request: Request, default_language: str = Form
     await apply_connection()
     audit.record("settings.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"standardsprache": default_language, "zeitzone": [old_zone, zone]})
-    return back("/admin/appearance#sprache-zeit", "Sprache und Zeit gespeichert")
+    return back("/admin/network#sprache-zeit", "Sprache und Zeit gespeichert")

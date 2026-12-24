@@ -308,16 +308,16 @@ def test_verlauf_filtert(world):
     tick(panel)
     from hatchtower import audit
     audit.record("schedule.run", result="error", username="Automation", ip="intern", server="srv-b",
-                 detail="Anderer (Restart): Fehler")
+                 detail="Anderer (Neu starten): Fehler")
     c = world.client(world.ids["olga"])
     html = c.get("/admin/automation/history").text
-    assert "Nachts (Restart)" in html and "Anderer (Restart)" in html
+    assert "Nachts (Neu starten)" in html and "Anderer (Neu starten)" in html
     html = c.get("/admin/automation/history?result=error").text
-    assert "Nachts (Restart)" not in html and "Anderer (Restart)" in html
+    assert "Nachts (Neu starten)" not in html and "Anderer (Neu starten)" in html
     html = c.get("/admin/automation/history?q=Nachts&kind=run").text
-    assert "Nachts (Restart)" in html and "Anderer (Restart)" not in html
+    assert "Nachts (Neu starten)" in html and "Anderer (Neu starten)" not in html
     assert "Nachts" not in c.get("/admin/automation/history?kind=crash").text.split("<tbody>")[-1]
     # users only see the servers they may automate
     planer = world.client(world.user("planer", grants={"srv-a": {"automation.manage", "power.restart"}}))
     html = planer.get("/admin/automation/history").text
-    assert "Nachts (Restart)" in html and "Anderer (Restart)" not in html
+    assert "Nachts (Neu starten)" in html and "Anderer (Neu starten)" not in html

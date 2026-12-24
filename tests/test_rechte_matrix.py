@@ -6,7 +6,7 @@ Für jede Route wird nachgewiesen:
   weder in der Datenbank noch in Pterodactyl.
 - Mit genau dem passenden Recht (und seinen Voraussetzungen) funktioniert die Route.
 - Ein Recht auf Server A gilt nie für Server B.
-- Im Read-Only-Modus erreicht kein Schreibzugriff Pterodactyl, auch nicht vom Owner.
+- Im Modus „Nur lesen“ erreicht kein Schreibzugriff Pterodactyl, auch nicht vom Owner.
 - Ohne CSRF-Token wird keine zustandsändernde Anfrage ausgeführt.
 """
 from __future__ import annotations

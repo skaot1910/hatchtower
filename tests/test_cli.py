@@ -92,7 +92,7 @@ def test_selbsttest_ohne_fehler(world, monkeypatch, capsys):
     area = diagnose.AREAS[0][0]
     assert selftest(world, monkeypatch, report((area, diagnose.OK, "Panel erreichbar")), manager_mode="read-only") == 0
     out = capsys.readouterr().out
-    assert "✓ Panel erreichbar" in out and "Read-Only-Sperre greift" in out and "0 Fehler" in out
+    assert "✓ Panel erreichbar" in out and "Schreibsperre greift" in out and "0 Fehler" in out
     assert db.get_setting("connection_last_check")
 
 

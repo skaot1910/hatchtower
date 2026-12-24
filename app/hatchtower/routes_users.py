@@ -72,7 +72,7 @@ async def admin_users_new(request: Request):
                   invite_valid=getattr(request.state, "invite_valid", None),
                   invite_days=accounts.INVITE_DAYS, invite_uses=accounts.INVITE_USES,
                   groups=load_groups(), servers=sorted(names.items(), key=lambda kv: kv[1].lower()),
-                  mail_ready=mailer.load_config(vault).ready, email_optional=mailer.email_optional(),
+                  mail_ready=mailer.load_config(vault).ready,
                   email_required=mailer.email_required(mailer.load_config(vault)))
 
 

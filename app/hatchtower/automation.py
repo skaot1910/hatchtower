@@ -23,7 +23,7 @@ CRASH_GRACE = 90             # Wartezeit, ob Wings den Server selbst neu startet
 CRASH_LIMIT_PER_HOUR = 3
 STOP_WORDS = {"stop", "quit", "exit", "shutdown", "end", "save-and-exit", "quit()", "halt", "restart", "reboot"}
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-ACTIONS = {"start": "Start", "stop": "Stop", "restart": "Restart", "command": "Befehl", "update": "Update-Fenster"}
+ACTIONS = {"start": "Starten", "stop": "Stoppen", "restart": "Neu starten", "command": "Befehl", "update": "Update-Fenster"}
 # Update-Fenster: Server wird gestartet (nur wenn er aus ist) und nach dieser Dauer wieder gestoppt
 DURATIONS = (30, 60, 90, 120, 180, 240, 360, 480, 720)
 

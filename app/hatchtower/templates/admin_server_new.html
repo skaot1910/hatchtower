@@ -33,6 +33,7 @@
 {% macro err(errs, key) %}{% if errs.get(key) %}<p class="field-error" role="alert">{{ errs[key] }}</p>{% endif %}{% endmacro %}
 
 {% block content %}
+<a class="backlink" href="/">{{ _("← Übersicht") }}</a>
 {% set errs = errors or {} %}
 <div class="page-head">
   <div>

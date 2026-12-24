@@ -6,7 +6,7 @@ Grundregeln:
 
 - Alles, was nicht ausdrücklich erlaubt ist, ist verboten. Owner dürfen alles.
 - Server-Routen verlangen immer zuerst **Sehen** (`server.view`), dann das genannte Recht. Ein fremder oder unbekannter Server liefert dieselbe Antwort (403) wie ein fehlendes Recht.
-- Rechte mit ✎ sind Schreibrechte: Im Read-Only-Modus hat sie niemand, auch kein Owner.
+- Rechte mit ✎ sind Schreibrechte: Im Modus „Nur lesen“ hat sie niemand, auch kein Owner.
 - Jede verweigerte Aktion landet als `access.denied` im Audit-Log.
 - Zustandsändernde Anfragen brauchen ein CSRF-Token (Formularfeld oder Header `X-CSRF-Token`).
 - Zeitpläne und geplante Backup-Jobs eines Benutzers laufen nur, solange er aktiv ist und die nötigen Rechte noch hat; gibt es ihn nicht mehr, laufen sie nicht.
@@ -20,9 +20,9 @@ Grundregeln:
 | `server.log` | Protokoll sehen |  | `server.view` |  |  |
 | `server.players` | Spieler sehen |  | `server.view` | `GET /servers/{ident}/players` |  |
 | `server.manage` | Server verwalten |  | `server.view` | `GET /servers/{ident}/settings`<br>`POST /servers/{ident}/logo/delete`<br>`POST /servers/{ident}/logo`<br>`POST /servers/{ident}/settings` |  |
-| `power.start` | Start | ✎ | `server.view` | `POST /api/servers/{ident}/power` (start) |  |
-| `power.stop` | Stop | ✎ | `server.view` | `POST /api/servers/{ident}/power` (stop) |  |
-| `power.restart` | Restart | ✎ | `server.view` | `POST /api/servers/{ident}/power` (restart) |  |
+| `power.start` | Starten | ✎ | `server.view` | `POST /api/servers/{ident}/power` (start) |  |
+| `power.stop` | Stoppen | ✎ | `server.view` | `POST /api/servers/{ident}/power` (stop) |  |
+| `power.restart` | Neu starten | ✎ | `server.view` | `POST /api/servers/{ident}/power` (restart) |  |
 | `console.read` | Konsole lesen |  | `server.view` | `GET /servers/{ident}/console/stream` |  |
 | `console.command` | Befehle senden | ✎ | `server.view`, `console.read` | `POST /api/servers/{ident}/command` | Je nach Spiel reichen Befehle weit, z. B. Spieler zu Admins machen oder die Welt verändern. |
 | `console.archive` | Konsolen-Archiv sehen |  | `server.view` | `GET /api/servers/{ident}/logs`<br>`GET /servers/{ident}/logs.txt` |  |
@@ -33,14 +33,14 @@ Grundregeln:
 | `sftp.rename` | Umbenennen | ✎ | `server.view`, `sftp.view` | `POST /servers/{ident}/files/move`<br>`POST /servers/{ident}/files/rename` |  |
 | `sftp.create_directory` | Ordner anlegen | ✎ | `server.view`, `sftp.view` | `POST /servers/{ident}/files/mkdir` |  |
 | `sftp.delete` | Löschen | ✎ | `server.view`, `sftp.view` | `POST /servers/{ident}/files/delete-many`<br>`POST /servers/{ident}/files/delete` |  |
-| `automation.manage` | Automationen verwalten | ✎ | `server.view` | `GET /admin/automation/crash`<br>`GET /admin/automation/history`<br>`GET /admin/automation/new`<br>`GET /admin/automation/schedules/{sched_id}/edit`<br>`GET /admin/automation`<br>`POST /admin/automation/crash`<br>`POST /admin/automation/schedules/{sched_id}/delete`<br>`POST /admin/automation/schedules/{sched_id}/toggle`<br>`POST /admin/automation/schedules/{sched_id}`<br>`POST /admin/automation/schedules` |  |
+| `automation.manage` | Zeitpläne verwalten | ✎ | `server.view` | `GET /admin/automation/crash`<br>`GET /admin/automation/history`<br>`GET /admin/automation/new`<br>`GET /admin/automation/schedules/{sched_id}/edit`<br>`GET /admin/automation`<br>`POST /admin/automation/crash`<br>`POST /admin/automation/schedules/{sched_id}/delete`<br>`POST /admin/automation/schedules/{sched_id}/toggle`<br>`POST /admin/automation/schedules/{sched_id}`<br>`POST /admin/automation/schedules` |  |
 | `backups.view` | Backups sehen |  | `server.view` | `GET /admin/backups/downloads`<br>`GET /admin/backups`<br>`GET /api/backups/status` |  |
 | `backups.list` | Gespeicherte Backups sehen |  | `server.view`, `backups.view` | `GET /admin/backups/restores`<br>`GET /admin/backups/stored` |  |
 | `backups.download` | Gespeicherte Backups herunterladen |  | `server.view`, `backups.view`, `backups.list` | `GET /admin/backups/panel/{ident}/{uuid}/download`<br>`GET /admin/backups/runs/{run_id}/download` | Gibt über das Backup Zugriff auf alle gesicherten Dateien – auch ohne die Rechte unter „Dateien“. |
 | `backups.run` | Backups starten |  | `server.view`, `backups.view`, `backups.list` | `POST /admin/backups/jobs/{job_id}/run`<br>`POST /admin/backups/runs/{run_id}/verify`<br>`POST /api/backups/runs/{run_id}/cancel` |  |
 | `backups.restore` | Gespeicherte Backups wiederherstellen | ✎ | `server.view`, `backups.view`, `backups.list` | `GET /admin/backups/runs/{run_id}/restore`<br>`POST /admin/backups/runs/{run_id}/restore`<br>`POST /api/backups/restores/{restore_id}/cancel` | Ersetzt Dateien auf dem Server – auch ohne die Rechte unter „Dateien“. |
 | `backups.manage` | Backup-Jobs verwalten |  | `server.view`, `backups.view`, `backups.list`, `sftp.view` | `GET /admin/backups/jobs/{job_id}`<br>`GET /admin/backups/new`<br>`POST /admin/backups/jobs/{job_id}/delete`<br>`POST /admin/backups/jobs/{job_id}/items/remove`<br>`POST /admin/backups/jobs/{job_id}/items`<br>`POST /admin/backups/jobs/{job_id}`<br>`POST /admin/backups/jobs`<br>`POST /admin/backups/panel/{ident}/{uuid}/delete`<br>`POST /admin/backups/runs/bulk`<br>`POST /admin/backups/runs/{run_id}/delete`<br>`POST /servers/{ident}/files/backup`<br>`POST /servers/{ident}/savegame` |  |
-| `backups.direct` | Direktdownload aus dem Livesystem |  | `server.view`, `backups.view` | `POST /admin/backups/jobs/{job_id}/download` | Gibt Zugriff auf alle Dateien, die der Job enthält – auch ohne die Rechte unter „Dateien“. |
+| `backups.direct` | Direktdownload vom Server |  | `server.view`, `backups.view` | `POST /admin/backups/jobs/{job_id}/download` | Gibt Zugriff auf alle Dateien, die der Job enthält – auch ohne die Rechte unter „Dateien“. |
 | `admin.view` | Panel-Einstellungen sehen |  | `server.view` | `GET /servers/{ident}/admin` | Startvariablen können Passwörter oder Zugangsschlüssel enthalten. |
 | `admin.details` | Name und Beschreibung | ✎ | `server.view`, `admin.view` | `POST /servers/{ident}/admin/details` |  |
 | `admin.build` | Ressourcen und Ports | ✎ | `server.view`, `admin.view` | `POST /servers/{ident}/admin/build`<br>`POST /servers/{ident}/admin/ports` | Kann dem Server mehr Leistung geben, als der Node hat, und freie Ports des Nodes belegen. |
@@ -145,7 +145,7 @@ Grundregeln:
 | POST | `/servers/{ident}/files/move` | `sftp.rename` | Formular | schreibt | Dateien und Ordner in einen anderen Ordner verschieben |
 | POST | `/servers/{ident}/savegame` | `backups.manage` | Formular | liest | Spielstand-Download einrichten (Direktdownload-Job dieses Servers anlegen oder öffnen) |
 | POST | `/servers/{ident}/files/backup` | `backups.manage` | Formular | liest | Auswahl zu einem Backup-Job hinzufügen |
-| GET | `/servers/{ident}/settings` | `server.manage` | – | liest | Serverangaben im Manager |
+| GET | `/servers/{ident}/settings` | `server.manage` | – | liest | Serverangaben in Hatchtower |
 | POST | `/servers/{ident}/settings` | `server.manage` | Formular | liest | Serverangaben speichern |
 | POST | `/servers/{ident}/logo` | `server.manage` | Formular | liest | Serverlogo hochladen |
 | POST | `/servers/{ident}/logo/delete` | `server.manage` | Formular | liest | Serverlogo entfernen |
@@ -162,16 +162,16 @@ Grundregeln:
 |---|---|---|---|
 | POST | `/api/servers/{ident}/power` | Header | Server hart beenden |
 
-## Automationen – Owner oder Recht pro Server
+## Zeitpläne – Owner oder Recht pro Server
 
 | Methode | Pfad | Recht | CSRF | Pterodactyl | Zweck |
 |---|---|---|---|---|---|
-| GET | `/admin/automation` | `automation.manage` | – | liest | Automationen (nur Server mit dem Recht) |
-| GET | `/admin/automation/new` | `automation.manage` | – | liest | Automationen: Reiter „Neuer Zeitplan“ |
-| GET | `/admin/automation/crash` | `automation.manage` | – | liest | Automationen: Neustart bei Absturz und letzte Abstürze |
+| GET | `/admin/automation` | `automation.manage` | – | liest | Zeitpläne (nur Server mit dem Recht) |
+| GET | `/admin/automation/new` | `automation.manage` | – | liest | Zeitpläne: neuer Zeitplan |
+| GET | `/admin/automation/crash` | `automation.manage` | – | liest | Zeitpläne: Neustart nach Absturz und letzte Abstürze |
 | POST | `/admin/automation/crash` | `automation.manage` | Formular | liest | Neustart bei Absturz |
 | POST | `/admin/automation/schedules` | `automation.manage` | Formular | liest | Zeitplan anlegen (Aktion braucht das passende Steuerrecht) |
-| GET | `/admin/automation/history` | `automation.manage` | – | liest | Automationen: Reiter „Verlauf“ (Ausführungen, Vorwarnungen, Abstürze, Änderungen; nur Server mit dem Recht) |
+| GET | `/admin/automation/history` | `automation.manage` | – | liest | Zeitpläne: Reiter „Verlauf“ (Ausführungen, Vorwarnungen, Abstürze, Änderungen; nur Server mit dem Recht) |
 | GET | `/admin/automation/schedules/{sched_id}/edit` | `automation.manage` | – | liest | Zeitplan bearbeiten (Formular) |
 | POST | `/admin/automation/schedules/{sched_id}` | `automation.manage` | Formular | liest | Zeitplan speichern (alte und neue Aktion brauchen das passende Steuerrecht) |
 | POST | `/admin/automation/schedules/{sched_id}/toggle` | `automation.manage` | Formular | liest | Zeitplan pausieren/aktivieren |
@@ -182,7 +182,7 @@ Grundregeln:
 | Methode | Pfad | Recht | CSRF | Pterodactyl | Zweck |
 |---|---|---|---|---|---|
 | GET | `/admin/backups` | `backups.view` | – | liest | Backups: Jobs und laufende Vorgänge (nur Server mit dem Recht) |
-| GET | `/admin/backups/new` | `backups.manage` | – | liest | Backups: Reiter „Neuer Job“ |
+| GET | `/admin/backups/new` | `backups.manage` | – | liest | Backups: neuer Job |
 | GET | `/admin/backups/stored` | `backups.list` | – | liest | Backups: gespeicherte Backups (nur Server mit dem Recht) |
 | GET | `/admin/backups/downloads` | `backups.view` | – | liest | Backups: Direktdownload-Jobs zum Herunterladen und Download-Verlauf (Inhalt nur mit den Rechten dazu) |
 | GET | `/admin/backups/restores` | `backups.list` | – | liest | Backups: bisherige Wiederherstellungen |
@@ -225,8 +225,8 @@ Grundregeln:
 | POST | `/admin/connection/admin-key` | Formular | Optionalen Admin-Key (Schreibrechte) prüfen und speichern; die Prüfung ändert nichts am Panel |
 | POST | `/admin/connection/admin-key/remove` | Formular | Admin-Key entfernen |
 | POST | `/dashboard/first-steps/hide` | Formular | Übersicht: Checkliste „Erste Schritte“ ausblenden |
-| GET | `/admin/servers` | – | Server → Alle Server (Wege zu Verwalten und Panel-Einstellungen) |
-| GET | `/admin/servers/new` | – | Server → Server anlegen (geführt: Spiel, Name, Größe; Expertenmodus) |
+| GET | `/admin/servers` | – | Früher „Alle Server“: leitet auf die Serverübersicht um |
+| GET | `/admin/servers/new` | – | Server anlegen (geführt: Spiel, Name, Größe; Expertenmodus) |
 | GET | `/admin/servers/new/done` | – | Nach dem Anlegen: warten, bis der Server da ist |
 | POST | `/admin/servers/new` | Formular | Server im Panel anlegen |
 | GET | `/admin/eggs` | – | Server anlegen → Spiel hinzufügen (Egg-Katalog pelican-eggs) |
@@ -236,12 +236,12 @@ Grundregeln:
 | POST | `/admin/eggs/import` | Formular | Egg ins Panel übernehmen (Pelican, Calagopus) |
 | POST | `/admin/eggs/upload` | Formular | Eigene Egg-Datei hochladen: prüfen und Vorschau mit Installationsskript |
 | POST | `/admin/eggs/upload/import` | Formular | Eigene Egg-Datei ins Panel übernehmen (Pelican, Calagopus) |
-| GET | `/admin/ports` | – | Server → Ports der Nodes |
+| GET | `/admin/ports` | – | System → Panel: Ports der Nodes |
 | POST | `/admin/ports` | Formular | Ports auf einem Node anlegen |
 | POST | `/admin/ports/delete` | Formular | Freie Ports eines Nodes löschen |
 | POST | `/admin/connection/options` | Formular | Modus (im Assistenten auch öffentliche Adresse, Proxy, Zeitzone) |
 | GET | `/admin/users` | – | Benutzerliste |
-| GET | `/admin/users/new` | – | Neue Benutzer: einladen und direkt anlegen |
+| GET | `/admin/users/new` | – | Benutzer → Einladungen: einladen und direkt anlegen |
 | POST | `/admin/users` | Formular | Benutzer anlegen |
 | POST | `/admin/users/invite` | Formular | Einladungslink erstellen |
 | POST | `/admin/users/invites/{token_hash}/revoke` | Formular | Einladung zurückziehen |
@@ -290,7 +290,7 @@ Grundregeln:
 | POST | `/admin/donations/{donation_id}/delete` | Formular | Spende löschen |
 | GET | `/admin/system` | – | System → Zustand: Verbindung, Monitoring, Selbsttest |
 | GET | `/admin/system/support` | – | Support-Bericht als Textdatei (ohne Keys, Passwörter, Tokens; Benutzer nur als Nummern) |
-| GET | `/admin/network` | – | System → Netzwerk |
+| GET | `/admin/network` | – | System → Allgemein |
 | POST | `/admin/network` | Formular | Adresse von Hatchtower, öffentliche Adresse, Reverse-Proxy |
 | POST | `/admin/network/downloads` | Formular | Upload-Grenze für Downloads |
 | GET | `/admin/mail` | – | E-Mail-Einstellungen |

@@ -540,6 +540,10 @@ async def check_client(report: Report, cand: Candidate, client: PteroClient, app
         return
     report.facts["client_servers"] = total
     app_total = report.facts.get("servers")
+    if total == 0 and app_total == 0:
+        report.add(area, OK, Msg("{label} funktioniert. In {panel} gibt es noch keinen Server.", label=label,
+                                 panel=cand.panel.name))
+        return
     if total == 0:
         report.add(area, ERROR if app_total else WARNING, Msg("Der {label} sieht keinen einzigen Server.", label=label),
                    Msg("Der Benutzer, zu dem der Key gehört, ist weder Administrator noch Subuser eines Servers."),

@@ -1,25 +1,26 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Automationen") }} · {{ brand.name }}{% endblock %}
+{% block title %}{{ _("Zeitpläne") }} · {{ brand.name }}{% endblock %}
 {% block content %}
 {% if from_server %}<a class="backlink" href="/servers/{{ from_server.identifier }}">← {{ from_server.name }}</a>{% endif %}
 <div class="page-head">
-  <div><h1>{{ _("Automationen") }}</h1><p class="muted">{{ _("Läuft im Manager, prüft alle 20 Sekunden aus der eigenen Datenbank. {panel} wird nur angefragt, wenn etwas auszuführen ist.") }}</p></div>
+  <div><h1>{{ _("Zeitpläne") }}</h1><p class="muted">{{ _("Hatchtower führt Zeitpläne selbst aus und startet auf Wunsch abgestürzte Server neu. {panel} wird nur angefragt, wenn etwas auszuführen ist.") }}</p></div>
+  {% if tab not in ("/admin/automation/new", "/admin/automation/edit") %}<div class="head-tools"><a class="btn btn-primary" href="/admin/automation/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuer Zeitplan für {name}", name=from_server.name) if from_server else _("Neuer Zeitplan") }}</a></div>{% endif %}
 </div>
-{% if settings.read_only %}<div class="alert">{{ _("Der Manager ist im Read-Only-Modus. Automationen werden gespeichert, aber nicht ausgeführt.") }}</div>{% endif %}
+{% if settings.read_only %}<div class="alert">{{ _("Hatchtower steht auf „Nur lesen“. Zeitpläne werden gespeichert, aber nicht ausgeführt.") }}</div>{% endif %}
 
 {% if tab == "/admin/automation/crash" %}
 <div class="two-col">
   <section class="card">
-    <h2 class="card-h">{{ _("Neustart bei Absturz") }}</h2>
-    <p class="faint small">{{ _("Wechselt ein Server von „running“ direkt auf „offline“, ohne dass jemand ihn gestoppt hat, wartet der Manager 90 Sekunden. Hat Wings ihn bis dahin nicht selbst neu gestartet, startet der Manager ihn. Höchstens 3 Neustarts pro Stunde, danach nur noch Meldung im Audit-Log.") }}</p>
+    <h2 class="card-h">{{ _("Neustart nach Absturz") }}</h2>
+    <p class="faint small">{{ _("Wechselt ein Server von „running“ direkt auf „offline“, ohne dass jemand ihn gestoppt hat, wartet Hatchtower 90 Sekunden. Hat Wings ihn bis dahin nicht selbst neu gestartet, startet Hatchtower ihn. Höchstens 3 Neustarts pro Stunde, danach nur noch Meldung im Audit-Log.") }}</p>
     <form method="post" action="/admin/automation/crash" class="form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="toggle-list">
         {% for s in servers %}
-        <label class="check"><input type="checkbox" name="crash__{{ s.identifier }}" value="1" {% if crash.get(s.identifier) %}checked{% endif %}{% if s.identifier not in crash_allowed %} disabled title="{{ _('Dafür brauchst du auch das Recht „Start“') }}"{% endif %}> {{ s.name }} <span class="faint small">{{ s.egg }}</span></label>
+        <label class="check"><input type="checkbox" name="crash__{{ s.identifier }}" value="1" {% if crash.get(s.identifier) %}checked{% endif %}{% if s.identifier not in crash_allowed %} disabled title="{{ _('Dafür brauchst du auch das Recht „Starten“') }}"{% endif %}> {{ s.name }} <span class="faint small">{{ s.egg }}</span></label>
         {% endfor %}
       </div>
-      <p class="faint small">{{ _("Hinweis: Wer einen Server per Ingame-Befehl beendet, sollte ihn lieber über den Manager oder das Panel stoppen. Stopp-Befehle wie {beispiele} über die Konsole werden erkannt.", beispiele="stop, quit, shutdown") }}</p>
+      <p class="faint small">{{ _("Hinweis: Wer einen Server per Ingame-Befehl beendet, sollte ihn lieber über Hatchtower oder das Panel stoppen. Stopp-Befehle wie {beispiele} über die Konsole werden erkannt.", beispiele="stop, quit, shutdown") }}</p>
       <button class="btn btn-primary" type="submit">{{ _("Speichern") }}</button>
     </form>
   </section>
@@ -39,7 +40,7 @@
 <section class="card">
   <div class="group-head">
     <h2 class="card-h">{{ _("Zeitpläne") }}</h2>
-    <p class="faint small">{{ _("Zeiten in {zone} ({offset})", zone=settings.timezone, offset=tz_offset) }}{% if user.is_owner %} · <a href="/admin/appearance#sprache-zeit">{{ _("ändern") }}</a>{% endif %}</p>
+    <p class="faint small">{{ _("Zeiten in {zone} ({offset})", zone=settings.timezone, offset=tz_offset) }}{% if user.is_owner %} · <a href="/admin/network#sprache-zeit">{{ _("ändern") }}</a>{% endif %}</p>
   </div>
   {% if schedules_total > 1 %}
   <form method="get" action="/admin/automation" class="filters list-filter">
@@ -70,7 +71,7 @@
         <td><strong>{{ x.s.name }}</strong>{% if not x.s.enabled %} <span class="badge">{{ _("pausiert") }}</span>{% endif %}</td>
         <td data-label="{{ _("Server") }}">{{ x.server }}</td>
         <td data-label="{{ _("Aktion") }}">{{ x.action }}{% if x.duration %} <span class="faint small">{{ _("für {dauer}", dauer=x.duration) }}</span>{% endif %}{% if x.until %}<div class="small good">{{ _("läuft, Stopp um {zeit}", zeit=x.until) }}</div>{% endif %}{% if x.s.command %} <span class="mono faint small">{{ x.s.command }}</span>{% endif %}{% if x.s.only_if_running and x.s.action not in ('start', 'update') %}<div class="faint small">{{ _("nur wenn gestartet") }}</div>{% endif %}</td>
-        <td class="nowrap" data-label="{{ _("Wann") }}">{{ x.when }}</td>
+        <td data-label="{{ _("Wann") }}">{{ x.when }}</td>
         <td data-label="{{ _("Vorwarnung") }}">{% if x.s.warn_minutes %}{{ _("{n} Min. vorher", n=x.s.warn_minutes) }}<div class="mono faint small">{{ x.s.warn_command }}</div>{% else %}<span class="faint">–</span>{% endif %}</td>
         <td class="faint small" data-label="{{ _("Zuletzt") }}">{{ x.s.last_result or '–' }}</td>
         <td class="num row-actions">
@@ -88,7 +89,6 @@
   </div>
   {% elif schedules_total %}<p class="faint">{{ _("Kein Zeitplan passt zum Filter.") }}</p>
   {% else %}<p class="faint">{{ _("Noch keine Zeitpläne.") }}</p>{% endif %}
-  <p class="small"><a href="/admin/automation/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuen Zeitplan für {name} anlegen", name=from_server.name) if from_server else _("Neuen Zeitplan anlegen") }}</a></p>
 </section>
 {% endif %}
 
@@ -96,7 +96,7 @@
 <section class="card">
   <div class="group-head">
     <h2 class="card-h">{{ _("Zeitplan bearbeiten") if sched_id else _("Neuen Zeitplan anlegen") }}</h2>
-    <p class="faint small">{{ _("Zeiten in {zone} ({offset})", zone=settings.timezone, offset=tz_offset) }}{% if user.is_owner %} · <a href="/admin/appearance#sprache-zeit">{{ _("ändern") }}</a>{% endif %}</p>
+    <p class="faint small">{{ _("Zeiten in {zone} ({offset})", zone=settings.timezone, offset=tz_offset) }}{% if user.is_owner %} · <a href="/admin/network#sprache-zeit">{{ _("ändern") }}</a>{% endif %}</p>
   </div>
     <form method="post" action="/admin/automation/schedules{% if sched_id %}/{{ sched_id }}{% endif %}" class="form schedule-form" id="schedule-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -140,7 +140,7 @@
         <label>{{ _("Vorwarnung (Minuten vorher, optional)") }}<input name="warn_minutes" inputmode="numeric" value="{{ f.warn_minutes }}" placeholder="5"></label>
         <label>{{ _("Vorwarn-Befehl") }}<input name="warn_command" maxlength="300" value="{{ f.warn_command }}" placeholder="{{ _("say Neustart in {minuten} Minuten!") }}"></label>
       </div>
-      <p class="faint small">{{ _("Einmalige Zeitpläne werden nach dem Ausführen automatisch pausiert.") }} {{ _("{platzhalter} wird durch die Minutenzahl ersetzt. Welcher Befehl Spielern eine Nachricht zeigt, hängt vom Spiel ab (z. B. „say …“ oder „broadcast …“). Verpasste Termine, etwa während eines Manager-Neustarts, werden nicht nachgeholt.", platzhalter="{minuten}") }}</p>
+      <p class="faint small">{{ _("Einmalige Zeitpläne werden nach dem Ausführen automatisch pausiert.") }} {{ _("{platzhalter} wird durch die Minutenzahl ersetzt. Welcher Befehl Spielern eine Nachricht zeigt, hängt vom Spiel ab (z. B. „say …“ oder „broadcast …“). Verpasste Termine, etwa während eines Neustarts von Hatchtower, werden nicht nachgeholt.", platzhalter="{minuten}") }}</p>
       {% if sched_id %}<p class="faint small">{{ _("Der Zeitplan bleibt pausiert bzw. aktiv wie bisher und läuft weiter mit den Rechten dessen, der ihn angelegt hat.") }}</p>{% endif %}
       <div class="form-actions">
         <button class="btn btn-primary" type="submit">{{ _("Speichern") if sched_id else _("Zeitplan anlegen") }}</button>

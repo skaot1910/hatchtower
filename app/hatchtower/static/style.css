@@ -152,6 +152,7 @@ h2 { font-size: 16px; }
 .two-col { margin-bottom: 18px; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .page-head p { margin: 4px 0 0; color: var(--muted); }
+.page-head:not(.dash-head) > div:first-child:not(:only-child) { flex: 1 1 320px; min-width: 0; }   /* long texts wrap, buttons stay beside them */
 .backlink { display: inline-block; margin-bottom: 14px; color: var(--muted); font-size: 13.5px; }
 .backlink:hover { color: var(--accent-text); }
 /* Messages: tinted surface with a coloured edge */
@@ -810,7 +811,7 @@ a.file-link:hover { color: var(--accent-text); }
   .list-view .card-head { gap: 12px; }
   .list-view .logo { width: 44px; height: 44px; font-size: 15px; border-radius: 11px; }
   .list-view .card-head h2 { font-size: 18.5px; }
-  .list-view .card-title .faint.small { display: none; }
+  .list-view .server-card:not(.simple-card) .card-title .faint.small { display: none; }
   .list-view .facts .kv-ingame, .list-view .facts .kv-time { display: none; }
   .list-view .facts :is(.kv-address, .kv-password) { border: 0; padding: 0; }
   .list-view .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -903,7 +904,7 @@ a.file-link:hover { color: var(--accent-text); }
   .list-view .power { grid-area: power; justify-content: flex-start; }
   .list-view .actions { grid-area: actions; justify-content: flex-end; flex-wrap: nowrap; margin: 0; }
   .list-view .logo { width: 40px; height: 40px; font-size: 14px; border-radius: 10px; }
-  .list-view .card-title .faint.small { display: none; }
+  .list-view .server-card:not(.simple-card) .card-title .faint.small { display: none; }
   .list-view .card-head h2 { font-size: 15.5px; }
   .list-view .title-row { flex-wrap: wrap; gap: 4px 8px; }
   .list-view .facts .kv-ingame, .list-view .facts .kv-time { display: none; }
@@ -1252,8 +1253,9 @@ a.file-link:hover { color: var(--accent-text); }
 /* Einfache Ansicht: pro Server nur Status, Adresse, Passwort und Start/Stopp */
 .simple-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .simple-card { gap: 16px; padding: 20px; }
-.simple-card .card-title { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.simple-card .card-title h2 { font-size: 19px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simple-card .card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.simple-card .card-title h2 { font-size: 19px; flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simple-card .card-game { font-size: 14px; }
 .simple-card .kv, .simple-join .kv { font-size: 15px; padding: 7px 0; }
 .simple-card .kv > span:first-child, .simple-join .kv > span:first-child { color: var(--muted); }
 .simple-card .power { gap: 8px; }
@@ -1262,14 +1264,12 @@ a.file-link:hover { color: var(--accent-text); }
 .simple-join { max-width: 640px; }
 .list-view .simple-card { grid-template-columns: minmax(220px, 1.2fr) minmax(260px, 1.6fr) minmax(200px, auto); padding: 14px 18px; }
 .list-view .simple-card .card-head, .list-view .simple-card .facts { grid-row: auto; }
-.list-view .simple-card .card-title { flex-direction: row; align-items: center; gap: 10px; }
 .list-view .simple-card .card-title h2 { font-size: 16px; }
 .list-view .simple-card .facts .kv { font-size: 14px; padding: 2px 0; }
 .list-view .simple-card .power { grid-column: 3; grid-row: 1; justify-content: flex-end; }
 .list-view .simple-card .pbtn { flex: none; padding: 8px 16px; font-size: 14px; }
 @media (max-width: 1100px) {
   .list-view .simple-card .pbtn { flex: 1; }
-  .list-view .simple-card .card-title { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
 
 /* Dateien: Umbenennen und Löschen erst beim Überfahren der Zeile zeigen, damit die Liste ruhig bleibt */
@@ -1312,6 +1312,7 @@ a.file-link:hover { color: var(--accent-text); }
 .feature-table td:last-child { white-space: nowrap; }
 .confirm-box { border: 1px solid var(--accent-line); border-radius: var(--radius-sm); padding: 12px 14px; margin: 16px 0 10px; }
 .next-steps { padding-left: 18px; margin: 0 0 16px; }
+.next-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
 .next-steps li { margin-bottom: 4px; }
 
 /* Bereich mit endgültigen Aktionen (z. B. Benutzer löschen): klar von normalen Aktionen getrennt */
@@ -1683,8 +1684,8 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
   .list-view .simple-card .facts .kv > span:first-child { flex: none; min-width: 66px; font-size: 13px; }
   .list-view .simple-card .facts .kv > span:last-child { white-space: nowrap; text-align: left; }
   .list-view .simple-card .power { grid-column: 3; grid-row: 1; justify-content: flex-end; }
-  .list-view .simple-card .card-title { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   .list-view .simple-card .card-title h2 { white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: 15px; }
+  .list-view .simple-card .card-game { font-size: 13px; }
   .list-view .simple-card .logo { width: 36px; height: 36px; }
   .list-view .simple-card .pbtn { padding: 6px 12px; font-size: 13px; }
 }
@@ -1806,7 +1807,7 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
   .dash-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 10px; }
   .dash-head .head-tools { display: contents; }
   .dash-head .dash-title { grid-column: 1; grid-row: 1; min-width: 0; }
-  .dash-head .status-link { grid-column: 2; grid-row: 1; align-self: start; margin-top: 2px; max-width: 46vw; padding: 7px 12px; font-size: 13.5px; line-height: 1.25; text-align: right; }
+  .dash-head .status-link { grid-column: 2; grid-row: 1; align-self: start; margin-top: 2px; width: min-content; padding: 7px 12px; font-size: 13.5px; line-height: 1.25; text-align: right; }
   .dash-head .view-switches { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
   .dash-head .monitor-status { grid-column: 1 / -1; }
 }

@@ -27,7 +27,7 @@ KINDS = {
 }
 KIND_LABELS = {
     "": "Alles",
-    "power": "Start, Stop und Abstürze",
+    "power": "Start, Stopp und Abstürze",
     "files": "Dateien",
     "console": "Konsole",
     "backups": "Backups",

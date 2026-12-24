@@ -9,7 +9,7 @@
   {% if server.can_console %}{{ section("konsole", _("Konsole")) }}{% endif %}
   {% if server.can_archive %}{{ section("log-archiv", _("Konsolen-Archiv")) }}{% endif %}
   {% if server.can_files %}{{ page("files", base ~ "/files", _("Dateien")) }}{% endif %}
-  {% if user.can(server.identifier, "backups.view") %}{{ page("backups", "/admin/backups?jserver=" ~ server.identifier, _("Backups")) }}{% endif %}
+  {% if user.can(server.identifier, "backups.view") %}{{ page("backups", ("/admin/backups/stored?server=" if user.can(server.identifier, "backups.list") else "/admin/backups?jserver=") ~ server.identifier, _("Backups")) }}{% endif %}
   {% if user.can(server.identifier, "automation.manage") %}{{ page("schedules", "/admin/automation?server=" ~ server.identifier, _("Zeitpläne")) }}{% endif %}
   {% if server.can_players %}{{ section("spieler", _("Spieler")) }}{% endif %}
   {% if server.can_log %}{{ section("protokoll", _("Protokoll")) }}{% endif %}

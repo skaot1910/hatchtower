@@ -17,8 +17,8 @@
   </div>
   {% endif %}
 </div>
-{% if job.save_for %}<p class="flash small">{{ _("Spielstand-Download von {server}: Auf der Seite des Servers erscheint der Knopf „Spielstand herunterladen“ für alle mit dem Recht „Direktdownload aus dem Livesystem“. Wähle unten den Ordner oder die Dateien des Spielstands aus.", server=savegame_server) }}</p>{% endif %}
-{% if not job.target_id %}<p class="faint small">{{ _("Direktdownload-Job: liest den aktuellen Stand direkt vom laufenden Server und lädt ihn als ZIP herunter, gespeichert wird nichts. Ausführen darf ihn, wer für alle Server darin das Recht „Direktdownload aus dem Livesystem“ hat.") }}</p>{% endif %}
+{% if job.save_for %}<p class="flash small">{{ _("Spielstand-Download von {server}: Auf der Seite des Servers erscheint der Knopf „Spielstand herunterladen“ für alle mit dem Recht „Direktdownload vom Server“. Wähle unten den Ordner oder die Dateien des Spielstands aus.", server=savegame_server) }}</p>{% endif %}
+{% if not job.target_id %}<p class="faint small">{{ _("Direktdownload-Job: liest den aktuellen Stand direkt vom laufenden Server und lädt ihn als ZIP herunter, gespeichert wird nichts. Ausführen darf ihn, wer für alle Server darin das Recht „Direktdownload vom Server“ hat.") }}</p>{% endif %}
 {% if active %}<div class="flash">{{ _("Dieser Job läuft gerade. Den Fortschritt siehst du in der Backup-Übersicht.") }}</div>{% endif %}
 
 <div class="two-col">
@@ -73,11 +73,11 @@
       <div class="form-grid">
         <label>{{ _("Name") }}<input name="name" required maxlength="80" value="{{ job.name }}"></label>
         {% if job.save_for %}
-        <label>{{ _("Ziel") }}<input type="hidden" name="target_id" value="" id="job-target"><span class="faint small">{{ _("Spielstand-Download: immer Direktdownload aus dem Livesystem") }}</span></label>
+        <label>{{ _("Ziel") }}<input type="hidden" name="target_id" value="" id="job-target"><span class="faint small">{{ _("Spielstand-Download: immer Direktdownload vom Server") }}</span></label>
         {% else %}
         <label>{{ _("Ziel") }}
           <select name="target_id" id="job-target">
-            <option value="">{{ _("Direktdownload aus dem Livesystem (nur von Hand, wird nicht gespeichert)") }}</option>
+            <option value="">{{ _("Direktdownload vom Server (nur von Hand, wird nicht gespeichert)") }}</option>
             {% for t in targets %}<option value="{{ t.id }}" {% if job.target_id == t.id %}selected{% endif %}>{{ t.name }} ({{ t.path }})</option>{% endfor %}
           </select>
         </label>

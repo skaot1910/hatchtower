@@ -139,14 +139,14 @@ def target_view(row) -> dict:
 
 BACKUP_TABS = (
     # (address, label, who sees the tab)
-    # targets first: a stored backup needs one, so that is where setting up starts
-    ("/admin/backups/targets", "Backup-Ziele", lambda u: u.is_owner),
-    ("/admin/backups", "Jobs", lambda u: True),
-    ("/admin/backups/new", "Neuer Job", lambda u: u.can_any("backups.manage")),
     ("/admin/backups/stored", "Gespeicherte Backups", lambda u: u.can_any("backups.list")),
+    ("/admin/backups", "Jobs", lambda u: True),
     ("/admin/backups/downloads", "Downloads", lambda u: u.can_any("backups.direct") or u.can_any("backups.download")),
-    ("/admin/backups/restores", "Wiederherstellungen", lambda u: u.can_any("backups.list")),
+    ("/admin/backups/targets", "Backup-Ziele", lambda u: u.is_owner),
 )
+# pages without a tab of their own, and the tab they belong to
+BACKUP_SUBPAGES = {"/admin/backups/new": "/admin/backups", "/admin/backups/restores": "/admin/backups/stored"}
+RESTORES_SHOWN = 5      # latest restores below the stored backups, the rest is on their own page
 
 
 def backup_tabs(user) -> list[tuple[str, str]]:
@@ -161,8 +161,9 @@ def picked_server(ident: str) -> dict | None:
 
 def render_backups(request: Request, user, tab: str, **context):
     """One tab of the backups page. Running operations and results of finished ones show on every tab."""
-    return render(request, "backups.html", tab=tab, page_tabs=backup_tabs(user), page_tab=tab, plain_http=not is_https(request),
-                  page_tabs_label="Backups", active=active_for(user),
+    return render(request, "backups.html", tab=tab, page_tabs=backup_tabs(user), plain_http=not is_https(request),
+                  page_tab=BACKUP_SUBPAGES.get(tab, tab), page_tabs_label="Backups", active=active_for(user),
+                  can_create=user.can_any("backups.manage"),
                   finished=finished_results(user, request.query_params.get("done", "")), **context)
 
 
@@ -190,7 +191,7 @@ async def backups_page(request: Request):
             "j": job, "servers": servers,
             "paths": sum(len(p) for p in items.values()),
             "target": backups.target_label(target_by_id.get(job["target_id"])) if job["target_id"]
-            else i18n.t("Direktdownload (live)"),
+            else i18n.t("Direktdownload"),
             "when": backups.describe_schedule(job),
             "stop": i18n.t(backups.STOP_MODES.get(job["stop_mode"], "")),
             "can_edit": user_may(user, job, "backups.manage"),
@@ -212,8 +213,7 @@ async def backups_page(request: Request):
     return render_backups(request, user, "/admin/backups", jobs=filtered_jobs, jobs_total=len(job_list),
                           job_filter={**job_filter, "active": any(job_filter.values())}, job_servers=job_servers,
                           from_server=picked_server(job_filter["server"]) if user.visible(job_filter["server"]) else None,
-                          job_targets=job_targets, can_create=user.can_any("backups.manage"),
-                          jobs_reset="/admin/backups", direct_gaps=direct_gaps(user, job_list, names),
+                          job_targets=job_targets, jobs_reset="/admin/backups", direct_gaps=direct_gaps(user, job_list, names),
                           owner_direct_gaps=owner_direct_gaps(jobs, names) if user.is_owner else [])
 
 
@@ -234,11 +234,10 @@ async def backups_stored_page(request: Request):
     user = require_backups(request, "backups.list")
     names = server_names()
     with db.connect() as con:
-        restores = con.execute("SELECT run_id, finished_at FROM backup_restores WHERE status = 'ok'"
-                               " ORDER BY id DESC LIMIT ?", (HISTORY_MAX,)).fetchall()
+        restores = con.execute("SELECT * FROM backup_restores ORDER BY id DESC LIMIT ?", (HISTORY_MAX,)).fetchall()
     restored = {}                      # zuletzt erfolgreich zurückgespielt, pro Backup
     for x in restores:
-        if x["run_id"] and x["run_id"] not in restored:
+        if x["status"] == "ok" and x["run_id"] and x["run_id"] not in restored:
             restored[x["run_id"]] = fmt_dt(x["finished_at"], settings.timezone)
     q = request.query_params
     visible_runs = [r for r in load_finished("kind = 'target'") if has(user, r["identifier"], "backups.list")]
@@ -266,8 +265,13 @@ async def backups_stored_page(request: Request):
     } for r in run_page]
     for x in run_list:                 # Auswahlkästchen nur, wo eine Sammelaktion möglich ist
         x["can_select"] = x["can_delete"] or x["can_verify"]
+    latest = [restore_view(x) for x in restores if x["status"] != "running" and has(user, x["identifier"], "backups.list")
+              and (not run_filter["server"] or x["identifier"] == run_filter["server"])]
     panel = await panel_backups(user, names, run_filter["server"])
     return render_backups(request, user, base, panel=panel, panel_name=settings.panel.name,
+                          from_server=picked_server(run_filter["server"]) if user.visible(run_filter["server"]) else None,
+                          has_targets=bool(load_targets()), latest_restores=latest[:RESTORES_SHOWN], restores_more=len(latest) > RESTORES_SHOWN,
+                         
                           runs=run_list, runs_total=len(visible_runs),
                           runs_count=len(filtered_runs), runs_pager=runs_pager,
                           run_filter={**run_filter, "active": any(run_filter.values())},
@@ -474,7 +478,7 @@ def archive_format(first: bytes, default: tuple[str, str]) -> tuple[str, str]:
     return next(((ext, media) for magic, ext, media in ARCHIVE_MAGIC if first.startswith(magic)), default)
 
 
-DOWNLOAD_KINDS = {"live": "Direktdownload (live)", "stored": "Gespeichertes Backup", "panel": "Panel-Backup"}
+DOWNLOAD_KINDS = {"live": "Direktdownload", "stored": "Gespeichertes Backup", "panel": "Panel-Backup"}
 REPEAT_SECONDS = 120     # Safari fetches one download in several requests: count them once
 
 
@@ -560,6 +564,12 @@ def direct_gaps_for(user, fetchable: list[dict], names: dict) -> list[str]:
     return sorted((names[i] for i in names if has(user, i, "backups.direct") and i not in usable), key=str.casefold)
 
 
+def restore_view(x) -> dict:
+    return {"x": x, "at": fmt_dt(x["finished_at"] or x["started_at"], settings.timezone),
+            "backup_at": fmt_dt(x["backup_at"], settings.timezone) if x["backup_at"] else "",
+            "status": i18n.t(backups.STATUS_LABELS.get(x["status"], x["status"]))}
+
+
 @app.get("/admin/backups/restores", response_class=HTMLResponse)
 async def backups_restores_page(request: Request):
     user = require_backups(request, "backups.list")
@@ -574,12 +584,7 @@ async def backups_restores_page(request: Request):
                 and (not restore_filter["status"] or x["status"] == restore_filter["status"])]
     base = "/admin/backups/restores"
     page, pager = paginate(filtered, q, "page", base)
-    restore_list = [{
-        "x": x, "at": fmt_dt(x["finished_at"] or x["started_at"], settings.timezone),
-        "backup_at": fmt_dt(x["backup_at"], settings.timezone) if x["backup_at"] else "",
-        "status": i18n.t(backups.STATUS_LABELS.get(x["status"], x["status"])),
-    } for x in page]
-    return render_backups(request, user, base, restores=restore_list, restores_total=len(visible),
+    return render_backups(request, user, base, restores=[restore_view(x) for x in page], restores_total=len(visible),
                           restores_count=len(filtered), restores_pager=pager,
                           restore_filter={**restore_filter, "active": any(restore_filter.values())},
                           restore_servers=server_choices(visible, names), status_options=status_options(),

@@ -178,7 +178,7 @@ def test_stoppen_im_read_only_modus_schlaegt_fehl(env):
     env.manager.enqueue(backups.load_job(env.job_id))
     run_all(env.manager)
     last = runs()[-1]
-    assert last["status"] == "error" and "Read-Only" in last["detail"]
+    assert last["status"] == "error" and "Nur lesen" in last["detail"]
     assert env.ptero.power_calls == []
 
 

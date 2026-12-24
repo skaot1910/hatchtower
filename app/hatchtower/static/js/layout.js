@@ -66,6 +66,14 @@
     });
     for (var box = form.closest("details"); box; box = box.parentNode.closest("details")) box.open = true;
   }
+
+  // First account: the server keeps the browser's time zone as the default (fresh containers run in UTC)
+  function startBrowserTimezone() {
+    var field = document.querySelector("[data-browser-timezone]");
+    if (!field) return;
+    try { field.value = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* stays empty */ }
+  }
+
   function startFormMemory() {
     var kept = null;
     try { kept = JSON.parse(sessionStorage.getItem(KEPT)); sessionStorage.removeItem(KEPT); } catch (e) { /* no storage: nothing kept */ }
@@ -334,5 +342,5 @@
   }
 
 
-  H.startFormMemory = startFormMemory; H.startGlossary = startGlossary; H.checkDesktopMode = checkDesktopMode; H.startMenu = startMenu; H.startServerTabs = startServerTabs; H.startPresenceTab = startPresenceTab; H.startThemeSwitch = startThemeSwitch; H.startAccountMenu = startAccountMenu; H.startViewToggle = startViewToggle; H.startAnnouncements = startAnnouncements; H.startTopbarHeight = startTopbarHeight; H.startCopyFields = startCopyFields; H.startServiceWorker = startServiceWorker; H.startStandaloneLoginFix = startStandaloneLoginFix;
+  H.startBrowserTimezone = startBrowserTimezone; H.startFormMemory = startFormMemory; H.startGlossary = startGlossary; H.checkDesktopMode = checkDesktopMode; H.startMenu = startMenu; H.startServerTabs = startServerTabs; H.startPresenceTab = startPresenceTab; H.startThemeSwitch = startThemeSwitch; H.startAccountMenu = startAccountMenu; H.startViewToggle = startViewToggle; H.startAnnouncements = startAnnouncements; H.startTopbarHeight = startTopbarHeight; H.startCopyFields = startCopyFields; H.startServiceWorker = startServiceWorker; H.startStandaloneLoginFix = startStandaloneLoginFix;
 })(window.Hatchtower);

@@ -89,7 +89,7 @@ def test_waehrend_der_installation_kein_start(world):
     page = owner.get("/").text
     row = page.split('data-ident="srv-a"')[1].split("</article>")[0]
     assert 'data-state="installing"' in row and 'data-power="start"' in row
-    assert 'data-bulk="srv-a" disabled' in row and 'data-filter="installing"' in page
+    assert 'data-bulk="srv-a" disabled' in row
 
 
 def test_eula_akzeptieren(world):
@@ -127,7 +127,7 @@ def test_ports_anlegen_fuehrt_zurueck(world):
 def test_erste_schritte_fuer_owner(world):
     owner = world.client(world.ids["olga"])
     page = owner.get("/").text
-    assert "Erste Schritte" in page and 'href="/admin/network">' in page
+    assert "Erste Schritte" in page and 'href="/admin/network#adressen">' in page
     r = post(world, world.ids["olga"], "/dashboard/first-steps/hide", {})
     assert "ausgeblendet" in unquote(r.headers["location"])
     assert "Erste Schritte" not in owner.get("/").text

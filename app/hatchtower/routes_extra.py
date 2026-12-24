@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from . import (APP_NAME, __version__, accounts, audit, db, donations, downloads, extras, i18n, legal, logarchive, mailer, notify, retention,
                security, setup, statusfeed, themes, transfer)
-from .main import (LoginRequired, NotFound, app, apply_connection, back, check_csrf, check_csrf_header, current_user, fail, get_server_or_deny, ip_of,
+from .main import (LANG_COOKIE, LoginRequired, NotFound, app, apply_connection, back, check_csrf, check_csrf_header, current_user, fail, get_server_or_deny, ip_of,
     is_https, load_brand, render, require, require_owner, server_names, settings, throttle, vault)
 from .routes_files import BACKUP_SUFFIX, clean_path, file_action
 from .routes_setup import login_response
@@ -679,7 +679,7 @@ async def admin_users_email_policy(request: Request, optional: str = Form("")):
     await check_csrf(request)
     db.set_setting("users_email_optional", "1" if optional else "0", owner.id)
     owner_audit(request, owner, "settings.mail", detail={"Benutzer ohne E-Mail-Adresse erlaubt": bool(optional)})
-    return back("/admin/users/new#email-pflicht", "Gespeichert")
+    return back("/admin/mail#email-pflicht", "Gespeichert")
 
 
 # == Einladungen ===============================================================================
@@ -760,7 +760,8 @@ async def admin_invite(request: Request, role: str = Form("user"), email: str = 
         if form.getlist("access_server") or form.get("access_all"):
             return fail("/admin/users/new#einladen", "Wähle für die angehakten Server eine Rechtegruppe.")
     raw = accounts.create("invite", email=email or None,
-                          data={"role": role, "view": view, "view_locked": locked, "access": access},
+                          data={"role": role, "view": view, "view_locked": locked, "access": access,
+                                "language": i18n.current()},
                           created_by=owner.id,
                           hours=days * 24, max_uses=uses, note=note or None, encrypt=vault.encrypt)
     link = f"{link_base(request)}/invite/{raw}"
@@ -821,12 +822,20 @@ async def admin_invite_revoke(request: Request, token_hash: str):
     return back("/admin/users/new#einladen", "Einladung zurückgezogen")
 
 
+def set_invite_language(request: Request, row) -> None:
+    """An invitation opens in the language chosen in this browser before, else in that of the person who sent it."""
+    if not i18n.valid(request.cookies.get(LANG_COOKIE)):
+        i18n.set_language(i18n.valid(json.loads(row["data"] or "{}").get("language"))
+                          or i18n.valid(db.get_setting("default_language")) or i18n.current())
+
+
 @app.get("/invite/{token}", response_class=HTMLResponse)
 async def invite_page(request: Request, token: str):
     row = accounts.get(token, "invite")
     if row is None:
         return render(request, "error.html", status=410, title="Link abgelaufen",
                       message="Diese Einladung ist abgelaufen oder wurde schon benutzt. Bitte frag nach einer neuen.")
+    set_invite_language(request, row)
     return prelogin_page(request, "invite.html", token=token, error=None, username="", email=row["email"] or "",
                          mail_ready=mail_config().ready, email_required=mailer.email_required(mail_config()))
 
@@ -837,6 +846,7 @@ async def invite_accept(request: Request, token: str, username: str = Form(""), 
     row = accounts.get(token, "invite")
     if row is None:
         return RedirectResponse(f"/invite/{quote(token)}", status_code=303)
+    set_invite_language(request, row)
     username, email = username.strip(), email.strip()
     ready = mail_config().ready
 
@@ -895,7 +905,8 @@ async def admin_mail(request: Request):
     require_owner(request)
     cfg = mail_config()
     return render(request, "admin_mail.html", cfg=cfg, has_password=bool(cfg.password),
-                  security_options=mailer.SECURITY, own_sender=db.get_setting("mail_from"))
+                  security_options=mailer.SECURITY, own_sender=db.get_setting("mail_from"),
+                  mail_ready=cfg.ready, email_optional=mailer.email_optional())
 
 
 @app.post("/admin/mail")
@@ -923,7 +934,7 @@ async def admin_mail_save(request: Request, enabled: str = Form(""), host: str =
         return fail("/admin/mail", "Neuer SMTP-Server oder Verbindung ohne Verschlüsselung: Bitte das Passwort"
                                    " noch einmal eingeben. Das gespeicherte geht nur an den bisherigen Server.")
     if enabled and not mail_config().base_url:
-        # Ohne feste Adresse keine Links in E-Mails: die aktuelle übernehmen, änderbar unter System → Netzwerk
+        # Ohne feste Adresse keine Links in E-Mails: die aktuelle übernehmen, änderbar unter System → Allgemein
         db.set_setting("mail_base_url", link_base(request), owner.id)
     db.set_setting("mail_enabled", "1" if enabled else "0", owner.id)
     db.set_setting("mail_host", host, owner.id)
@@ -989,7 +1000,10 @@ async def admin_network(request: Request, pruefen: str = ""):
     host = urlsplit(cfg.base_url or link_base(request)).hostname or ""
     dns = await setup.dns_check(host) if pruefen and host else None
     limit_mbit, lan_free = downloads.config()
-    return render(request, "admin_network.html", base_url=cfg.base_url, suggested_base=link_base(request),
+    return render(request, "admin_network.html",
+                  default_language=i18n.valid(db.get_setting("default_language")) or i18n.DEFAULT,
+                  timezones=setup.timezone_choices(), timezone=settings.timezone,
+                  base_url=cfg.base_url, suggested_base=link_base(request),
                   public_host=db.get_setting("public_host"), trusted_proxies=format_proxies(settings.trusted_proxies),
                   dns=dns, dns_host=host, limit_mbit=limit_mbit, lan_free=lan_free, my_ip=ip_of(request),
                   my_internal=downloads.is_internal(ip_of(request)), proxy_missing=proxy_missing(request))
@@ -1013,20 +1027,20 @@ async def admin_network_save(request: Request, base_url: str = Form(""), public_
     await check_csrf(request)
     base = setup.normalize_url(base_url) if base_url.strip() else ""
     if base is None:
-        return fail("/admin/network", "Adresse von Hatchtower: bitte vollständig angeben, z. B. https://gameserver.example.com")
+        return fail("/admin/network#adressen", "Adresse von Hatchtower: bitte vollständig angeben, z. B. https://gameserver.example.com")
     if not base and mail_config().enabled:
-        return fail("/admin/network", "Adresse von Hatchtower: wird für Links in E-Mails gebraucht, solange E-Mail eingeschaltet ist")
+        return fail("/admin/network#adressen", "Adresse von Hatchtower: wird für Links in E-Mails gebraucht, solange E-Mail eingeschaltet ist")
     host, problem = clean_public_host(public_host)
     problem = problem or proxies_problem(trusted_proxies)
     if problem:
-        return fail("/admin/network", problem)
+        return fail("/admin/network#adressen", problem)
     db.set_setting("mail_base_url", base, owner.id)
     db.set_setting("public_host", host, owner.id)
     setup.save_values({"trusted_proxies": trusted_proxies.strip()}, vault, owner.id)
     await apply_connection()
     owner_audit(request, owner, "settings.network", detail={"adresse": base, "public_host": host,
                                                              "proxy": trusted_proxies.strip()})
-    return back("/admin/network", "Netzwerk gespeichert")
+    return back("/admin/network#adressen", "Adressen gespeichert")
 
 
 @app.post("/admin/network/downloads")

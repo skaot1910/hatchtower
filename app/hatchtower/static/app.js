@@ -4,6 +4,7 @@
 
 (function (H) {
   document.addEventListener("DOMContentLoaded", function () {
+    H.startBrowserTimezone();
     H.startFormMemory();
     H.startGlossary();
     H.startServiceWorker();

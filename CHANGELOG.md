@@ -3,6 +3,37 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
+## 0.44.2-pre.3 – 2026-12-24
+
+Second part of the usability review: a shorter menu, plain words, an easier first setup.
+
+**Menu**
+- "Servers" is there only once: the overview is the list of all servers, "Create server" is a button on it. Old links to
+  the former list lead there
+- "Automations" is now called "Schedules". New schedule and new backup job are buttons at the top instead of tabs
+- Backups open with the stored backups, followed by jobs, downloads and targets. The latest restores are listed below the
+  stored backups. Without a backup target the page says what to set up first
+- "Network" is now "General" and also has language and time zone. The audit log moved to System, the ports of the nodes
+  to System → Panel, the email rule for users to System → Email
+
+**Overview**
+- The simple view shows the game of each server again, on the phone too
+- Search (name, game, tag), sorting, filters and "Select all" appear from 7 servers on
+- "Monitoring active" is gone; the line only shows up when something is wrong
+
+**Setup**
+- The panel address may be entered without http(s):// or with a path: 192.168.1.10/admin becomes http://192.168.1.10
+- The time zone comes from your browser (Proxmox containers now take over the one of the host), and the language of the
+  wizard becomes that of your account and the default
+- When the entries expire, panel and address are kept and only the keys have to be entered again
+- A panel without servers is no longer reported as a problem
+- The last step says what to do next instead of listing every check
+
+**Also**
+- Invitations open in the language of the person who sent them, unless another one was chosen in that browser
+- One word for one thing: "Read only" mode, start/stop/restart, "Hatchtower" instead of "the manager", "direct download
+  from the server" instead of "from the live system"
+
 ## 0.44.2-pre.2 – 2026-12-24
 
 First part of a usability review: messages, defaults and phone/tablet layout.

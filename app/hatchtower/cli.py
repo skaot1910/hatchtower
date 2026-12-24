@@ -117,10 +117,10 @@ async def selftest(settings) -> int:
         client = make_client(settings)
         try:
             client._guard("POST")
-            print("  ✕ " + t("Read-Only-Sperre: POST wurde NICHT blockiert"))
+            print("  ✕ " + t("Schreibsperre: POST wurde NICHT blockiert"))
             return 1
         except ReadOnlyViolation:
-            print("  ✓ " + t("Read-Only-Sperre greift"))
+            print("  ✓ " + t("Schreibsperre greift"))
         finally:
             await client.close()
     print("\n" + t("Ergebnis: {e} Fehler, {w} Warnung(en)", e=report.errors, w=report.warnings))

@@ -39,6 +39,7 @@
       {% if error %}<div class="alert" role="alert">{{ _(error) }}</div>{% endif %}
       <form method="post" action="/setup/owner" class="form">
         <input type="hidden" name="prelogin" value="{{ prelogin }}">
+        <input type="hidden" name="timezone" value="" data-browser-timezone>
         <label>{{ _("Einrichtungscode") }}<input name="token" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono"></label>
         <label>{{ _("Benutzername") }}<input name="username" required maxlength="32" value="{{ username }}" autocomplete="username"></label>
         <div class="form-grid">
@@ -50,7 +51,7 @@
       </form>
       <details class="legend setup-import">
         <summary>{{ _("Oder: Daten aus einer anderen Hatchtower-Installation übernehmen") }}</summary>
-        <p class="muted small">{{ _("Spielt eine Exportdatei ein (System → Datenumzug in der alten Installation). Danach meldest du dich mit einem Konto aus der Datei an; Verbindung und Einstellungen sind schon eingetragen.") }}</p>
+        <p class="muted small">{{ _("Spielt eine Exportdatei ein (System → Daten in der alten Installation). Danach meldest du dich mit einem Konto aus der Datei an; Verbindung und Einstellungen sind schon eingetragen.") }}</p>
         <form method="post" action="/setup/import" enctype="multipart/form-data" class="form" data-busy="{{ _("Importiere …") }}">
           <input type="hidden" name="prelogin" value="{{ prelogin }}">
           <label>{{ _("Einrichtungscode") }}<input name="token" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono"></label>
@@ -163,17 +164,43 @@
         <p class="faint small">{{ _("Nichts angekreuzt? Dann wird nichts angelegt. Du kannst das später jederzeit unter Community → Rechtliches nachholen.") }}</p>
       </form>
       {% elif step == 'done' %}
-      <h2 class="card-h">{{ _("Ergebnisbericht") }}</h2>
       {% set report = final.report %}
-      {% if report %}
-        {{ ck.summary(report) }}
-        {{ ck.checks(report, levels, areas, show_ok=False) }}
-        <h3 class="check-area">{{ _("Was funktioniert") }}</h3>
-        {{ ck.features(report, levels) }}
-      {% else %}
+      {% if not report %}
+        <h2 class="card-h">{{ _("Noch nicht fertig") }}</h2>
         <div class="alert">{{ _("Es ist noch keine Verbindung zu einem Panel gespeichert.") }} <a href="/setup?step=panel">{{ _("Jetzt verbinden") }}</a></div>
+      {% else %}
+        <h2 class="card-h">{{ _("Noch nicht fertig") if report.errors else _("Fertig") }}</h2>
+        {% if not report.errors %}
+        <p class="flash">{% if final.servers == 1 %}{{ _("Hatchtower ist mit {panel} verbunden und zeigt 1 Server.", panel=conn.panel.name) }}{% elif final.servers %}{{ _("Hatchtower ist mit {panel} verbunden und zeigt {n} Server.", panel=conn.panel.name, n=final.servers) }}{% else %}{{ _("Hatchtower ist mit {panel} verbunden. Dort gibt es noch keinen Server.", panel=conn.panel.name) }}{% endif %}</p>
+        {% endif %}
+        {% if report.errors or report.warnings %}{{ ck.summary(report, saved=True) }}{{ ck.checks(report, levels, areas, show_ok=False) }}{% endif %}
       {% endif %}
-      <h3 class="check-area">{{ _("Deine Einstellungen") }}</h3>
+      <h3 class="check-area">{{ _("Wie geht es weiter?") }}</h3>
+      <div class="next-actions">
+        {% if final.servers %}
+        <a class="btn btn-primary" href="/">{{ _("Zur Serverübersicht") }}</a>
+        <a class="btn btn-ghost" href="/admin/users/new">{{ _("Freund einladen") }}</a>
+        {% elif settings.admin_key and final.mode == 'read-write' %}
+        <a class="btn btn-primary" href="/admin/servers/new">{{ _("Ersten Server anlegen") }}</a>
+        <a class="btn btn-ghost" href="/">{{ _("Zur Serverübersicht") }}</a>
+        {% else %}
+        <a class="btn btn-primary" href="/">{{ _("Zur Serverübersicht") }}</a>
+        {% endif %}
+      </div>
+      <ul class="next-steps small">
+        {% if report and not final.servers and not (settings.admin_key and final.mode == 'read-write') %}<li>{{ _("Sobald es im Panel einen Server gibt, erscheint er in Hatchtower von selbst.") }} <a href="/setup?step=admin">{{ _("Server direkt in Hatchtower anlegen: Admin-Key hinterlegen") }}</a></li>{% endif %}
+        {% if final.legal %}<li><a href="/admin/legal">{{ _("Impressum und Datenschutzerklärung ergänzen und einschalten") }}</a></li>{% endif %}
+        <li><a href="/admin/network#adressen">{{ _("System → Allgemein:") }}</a> {{ _("eigene Domain und Reverse-Proxy, falls Hatchtower aus dem Internet erreichbar sein soll.") }}</li>
+        <li><a href="/admin/connection">{{ _("System → Panel:") }}</a> {{ _("Verbindung später erneut prüfen, reparieren oder ein anderes Panel verbinden.") }}</li>
+      </ul>
+      {% if report %}
+      <details class="legend">
+        <summary>{{ _("Was funktioniert") }}</summary>
+        {{ ck.features(report, levels) }}
+      </details>
+      {% endif %}
+      <details class="legend">
+        <summary>{{ _("Deine Einstellungen") }}</summary>
       <table class="change-table">
         <tbody>
           <tr><th scope="row">{{ _("Panel") }}</th><td>{{ conn.panel.name }} · <span class="mono">{{ conn.panel_url or '–' }}</span></td></tr>
@@ -186,14 +213,7 @@
           <tr><th scope="row">{{ _("Rechtliches") }}</th><td>{{ _("Vorlagen angelegt (noch ausgeschaltet)") if final.legal else _("keine Vorlagen (optional)") }}</td></tr>
         </tbody>
       </table>
-      <h3 class="check-area">{{ _("Wie geht es weiter?") }}</h3>
-      <ul class="next-steps small">
-        <li><a href="/admin/users">{{ _("Benutzer anlegen oder einladen") }}</a> {{ _("und ihnen Rechte an einzelnen Servern geben.") }}</li>
-        {% if final.legal %}<li><a href="/admin/legal">{{ _("Impressum und Datenschutzerklärung ergänzen und einschalten") }}</a></li>{% endif %}
-        <li><a href="/admin/network">{{ _("Netzwerk:") }}</a> {{ _("eigene Domain und Reverse-Proxy, falls Hatchtower aus dem Internet erreichbar sein soll.") }}</li>
-        <li><a href="/admin/connection">{{ _("System → Panel:") }}</a> {{ _("Verbindung später erneut prüfen, reparieren oder ein anderes Panel verbinden.") }}</li>
-      </ul>
-      <a class="btn btn-primary" href="/">{{ _("Zur Übersicht") }}</a>
+      </details>
       {% endif %}
     {% endif %}
   </section>

@@ -37,7 +37,7 @@ friends ──HTTPS──▶ reverse proxy / Pangolin ──HTTP──▶ Hatcht
    banner in Hatchtower: *"Hatchtower receives requests through a reverse proxy (IP) that is not
    configured."* That IP is the address Hatchtower sees as the sender – with Pangolin usually the
    machine running **Newt**.
-6. Enter exactly that IP under **System → Network → Reverse proxy IP**. The banner disappears.
+6. Enter exactly that IP under **System → General → Reverse proxy IP**. The banner disappears.
 
 Only after step 6 does Hatchtower detect HTTPS (secure cookies, HSTS) and see the real visitor IPs
 (audit log, lockout after failed logins). Without it, a stranger with ten failed logins locks
@@ -75,7 +75,7 @@ server {
 ```
 
 Traefik and Nginx Proxy Manager work the same way: one HTTP target, no websocket configuration
-needed. Then enter the proxy's IP under **System → Network** (step 6 above).
+needed. Then enter the proxy's IP under **System → General** (step 6 above).
 
 ## Checklist
 
@@ -90,7 +90,7 @@ needed. Then enter the proxy's IP under **System → Network** (step 6 above).
 
 | Symptom | Cause |
 |---|---|
-| Yellow banner "reverse proxy … not configured" | Proxy IP missing under System → Network |
+| Yellow banner "reverse proxy … not configured" | Proxy IP missing under System → General |
 | Console says "connecting …" forever | The proxy buffers responses – Nginx: `proxy_buffering off` |
 | Upload fails with 413 | Upload limit of the proxy – Nginx: `client_max_body_size 201m` |
 | Everyone is locked out after a few failed logins | Proxy IP not registered, all visitors share one IP |

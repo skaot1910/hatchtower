@@ -93,9 +93,12 @@ DB_KEYS = {
 
 def _valid_tz(name: str) -> str:
     from zoneinfo import ZoneInfo
+    name = name.strip()
+    if name.removeprefix("Etc/") in ("UTC", "UCT", "Universal", "Zulu"):
+        return "UTC"                    # fresh containers report "Etc/UTC", the choices in the interface know "UTC"
     try:
-        ZoneInfo(name.strip())
-        return name.strip()
+        ZoneInfo(name)
+        return name
     except Exception:
         return "Europe/Berlin"
 

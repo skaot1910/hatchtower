@@ -18,7 +18,7 @@ from .main import app, back, check_csrf, current_user, deny, fail, ip_of, render
 
 
 def require_automation(request: Request) -> tuple[UserContext, dict[str, str]]:
-    """Owner oder Benutzer mit dem Recht „Automationen verwalten“. Liefert die Server, die er verwalten darf."""
+    """Owner oder Benutzer mit dem Recht „Zeitpläne verwalten“. Liefert die Server, die er verwalten darf."""
     user = current_user(request)
     if not user.can_automate:
         deny(request, user, "automation.manage")
@@ -28,7 +28,7 @@ def require_automation(request: Request) -> tuple[UserContext, dict[str, str]]:
 
 
 def crash_allowed(user: UserContext, ident: str) -> bool:
-    """Neustart nach Absturz umschalten: Automationen verwalten und den Server selbst starten dürfen."""
+    """Neustart nach Absturz umschalten: Zeitpläne verwalten und den Server selbst starten dürfen."""
     return user.is_owner or (user.can(ident, "automation.manage") and user.can(ident, "power.start"))
 
 
@@ -41,8 +41,8 @@ def own_schedule(request: Request, user: UserContext, sched_id: int):
     return row
 
 
-AUTOMATION_TABS = [("/admin/automation", "Zeitpläne"), ("/admin/automation/new", "Neuer Zeitplan"),
-                   ("/admin/automation/crash", "Neustart bei Absturz"), ("/admin/automation/history", "Verlauf")]
+AUTOMATION_TABS = [("/admin/automation", "Zeitpläne"), ("/admin/automation/crash", "Neustart nach Absturz"),
+                   ("/admin/automation/history", "Verlauf")]
 
 
 def automation_servers(names: dict) -> list:
@@ -55,9 +55,9 @@ def automation_servers(names: dict) -> list:
 
 
 def render_automation(request: Request, tab: str, **context):
-    page_tab = "/admin/automation" if tab == "/admin/automation/edit" else tab
+    page_tab = "/admin/automation" if tab in ("/admin/automation/new", "/admin/automation/edit") else tab
     return render(request, "admin_automation.html", tab=tab, page_tabs=AUTOMATION_TABS, page_tab=page_tab,
-                  page_tabs_label="Automationen", tz_offset=setup.utc_offset_label(settings.timezone), **context)
+                  page_tabs_label="Zeitpläne", tz_offset=setup.utc_offset_label(settings.timezone), **context)
 
 
 @app.get("/admin/automation", response_class=HTMLResponse)

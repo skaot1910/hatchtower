@@ -23,7 +23,7 @@ from .main import (VIEW_MODES, app, apply_connection, back, check_csrf, current_
 
 SETUP_STEPS = [("owner", "Konto"), ("panel", "Panel"), ("client", "Client-Key"), ("nodes", "Wings"),
                ("review", "Prüfen und speichern"), ("admin", "Server-Administration"), ("options", "Optionen"),
-               ("legal", "Rechtliches"), ("done", "Bericht")]
+               ("legal", "Rechtliches"), ("done", "Fertig")]
 CONNECTION_STEPS = ("panel", "client", "nodes", "review")
 
 
@@ -100,6 +100,13 @@ def draft_changes(draft: dict) -> list[dict]:
             for label, new, old in rows]
 
 
+def draft_expired(owner_id: int) -> RedirectResponse:
+    """The keys live only in memory: after 30 minutes or a restart they are gone, start over visibly."""
+    setup.draft_start(owner_id, settings, vault)
+    return fail("/setup?step=panel", "Deine Keys im Assistenten sind verfallen (nach 30 Minuten ohne Eingabe oder einem "
+                                     "Neustart von Hatchtower). Bitte trag sie noch einmal ein, gespeichert wurde nichts.")
+
+
 @app.get("/setup", response_class=HTMLResponse)
 async def setup_page(request: Request, step: str = ""):
     from . import routes_admin  # imported here: it imports from this module
@@ -115,10 +122,7 @@ async def setup_page(request: Request, step: str = ""):
                 else "client" if not settings.client_key else "nodes")
     if step in CONNECTION_STEPS:
         if draft is None and step != "panel" and not settings.configured:
-            # the entries live only in memory: after 30 minutes or a restart they are gone, start over visibly
-            setup.draft_start(user.id, settings, vault)
-            return fail("/setup?step=panel", "Deine Angaben im Assistenten sind verfallen (nach 30 Minuten ohne "
-                                             "Eingabe oder einem Neustart von Hatchtower). Bitte trag sie noch einmal ein.")
+            return draft_expired(user.id)
         draft = draft or setup.draft_start(user.id, settings, vault)
         panel = PANELS[draft["panel_type"]]
         if step == "client" and panel.single_key:
@@ -153,7 +157,7 @@ async def final_report() -> dict:
         report = await diagnose.run(settings, diagnose.candidate_from_settings(settings))
         db.set_setting("connection_last_check", json.dumps(diagnose.summary(report)), None)
     return {
-        "report": report,
+        "report": report, "servers": (report.facts.get("servers") or report.facts.get("client_servers")) if report else None,
         "mode": settings.manager_mode, "timezone": settings.timezone, "public_host": db.get_setting("public_host"),
         "trusted_proxies": format_proxies(settings.trusted_proxies),
         "default_view": db.get_setting("default_view") or "full",
@@ -172,7 +176,7 @@ def owner_step(request: Request, error: str | None, username: str) -> HTMLRespon
 
 @app.post("/setup/owner")
 async def setup_owner(request: Request, token: str = Form(""), username: str = Form(""), password: str = Form(""),
-                      repeat: str = Form(""), prelogin: str = Form("")):
+                      repeat: str = Form(""), prelogin: str = Form(""), zone: str = Form("", alias="timezone")):
     if setup.users_exist():
         return RedirectResponse("/login", status_code=303)
     ip = ip_of(request)
@@ -199,8 +203,13 @@ async def setup_owner(request: Request, token: str = Form(""), username: str = F
         return fail(problem)
     with db.connect() as con:
         user_id = con.execute(
-            "INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, 'owner', ?)",
-            (username, security.hash_password(password), db.utcnow())).lastrowid
+            "INSERT INTO users (username, password_hash, role, created_at, language) VALUES (?, ?, 'owner', ?, ?)",
+            (username, security.hash_password(password), db.utcnow(), i18n.current())).lastrowid
+    # The language of this page and the browser's time zone become the defaults, both are shown in the options step
+    db.set_setting("default_language", i18n.current(), user_id)
+    if setup.valid_timezone(zone) and not db.get_setting(DB_KEYS["timezone"]):
+        setup.save_values({"timezone": zone}, vault, user_id)
+        await apply_connection()
     setup.clear_setup_token()
     audit.record("setup.owner", user_id=user_id, username=username, ip=ip)
     return login_response(request, user_id, username, "/setup?step=panel")
@@ -225,11 +234,16 @@ async def connection_check(request: Request, step: str = Form("review"), panel_t
     Datenbank und ändert nichts am Panel. Keys stehen nur im Formular, nie in der Weiterleitung."""
     owner = require_owner(request)
     await check_csrf(request)
-    draft = setup.draft_for(owner.id, settings, vault)
+    draft = setup.draft_get(owner.id)
+    if draft is None:
+        if step != "panel":                    # never check a key typed for one panel against another one
+            return draft_expired(owner.id)
+        draft = setup.draft_start(owner.id, settings, vault)
     values: dict = {}
+    entered = panel_url.strip().rstrip("/")
     if step == "panel":
         panel = PANELS.get(panel_type) or PANELS[draft["panel_type"]]
-        values = {"panel_type": panel.key, "url": panel_url.strip().rstrip("/"), "app_key": app_key.strip()}
+        values = {"panel_type": panel.key, "url": setup.tidy_url(panel_url), "app_key": app_key.strip()}
     elif step == "client":
         values = {"client_key": client_key.strip()}
     elif step == "nodes":
@@ -240,7 +254,13 @@ async def connection_check(request: Request, step: str = Form("review"), panel_t
     else:
         step = "review"
     dropped = setup.draft_update(draft, vault, **values)
+    if step == "panel" and not settings.configured:
+        setup.draft_keep_panel(draft)
     report = await diagnose.run(settings, setup.draft_candidate(draft, vault))
+    if step == "panel" and draft["url"] != entered:
+        report.checks.insert(0, diagnose.Check(
+            "panel", diagnose.OPTIONAL, i18n.Msg("Adresse angepasst: Verwendet wird {url}", url=draft["url"]),
+            i18n.Msg("Gebraucht wird nur http:// oder https:// und der Name oder die IP des Panels.")))
     if dropped:
         report.checks.insert(0, diagnose.Check(
             "app", diagnose.OPTIONAL, i18n.Msg("Gespeicherte Keys wurden nicht übernommen."),
@@ -270,8 +290,7 @@ async def connection_save(request: Request, confirm: str = Form("")):
     await check_csrf(request)
     draft = setup.draft_get(owner.id)
     if draft is None:
-        return fail("/setup?step=panel", "Die Eingaben sind abgelaufen (nach 30 Minuten oder einem Neustart). "
-                                         "Bitte noch einmal eingeben, gespeichert wurde nichts.")
+        return draft_expired(owner.id)
     report = draft["report"]
     if report is None or draft["checked_version"] != draft["version"]:
         return fail("/setup?step=review", "Bitte zuerst prüfen. Gespeichert wurde nichts.")

@@ -177,17 +177,17 @@ def tabs(html: str) -> list[str]:
 def test_reiter_nur_mit_recht(world, monkeypatch):
     from hatchtower import routes_backup
     owner = world.client(world.ids["olga"])
-    assert tabs(page(owner)) == ["/admin/backups/targets", "/admin/backups", "/admin/backups/new",
-                                 "/admin/backups/stored", "/admin/backups/downloads", "/admin/backups/restores"]
+    assert tabs(page(owner)) == ["/admin/backups/stored", "/admin/backups", "/admin/backups/downloads",
+                                 "/admin/backups/targets"]
     new = page(owner, "/admin/backups/new")
     assert "Für gespeicherte Backups stehen diese Backup-Ziele bereit: Platte." in new
     monkeypatch.setattr(routes_backup, "load_targets", lambda: [])
     assert "Es gibt noch kein Backup-Ziel." in page(owner, "/admin/backups/new")
     assert tabs(page(world.client(world.user("gast", grants={"srv-a": {"backups.view"}})))) == ["/admin/backups"]
     assert tabs(page(world.client(world.user("lader", grants={"srv-a": {"backups.download"}})))) == [
-        "/admin/backups", "/admin/backups/stored", "/admin/backups/downloads", "/admin/backups/restores"]
+        "/admin/backups/stored", "/admin/backups", "/admin/backups/downloads"]
     planer = world.client(world.user("planer", grants={"srv-a": {"automation.manage"}}))
-    assert tabs(page(planer, "/admin/automation")) == ["/admin/automation", "/admin/automation/new",
+    assert tabs(page(planer, "/admin/automation")) == ["/admin/automation",
                                                        "/admin/automation/crash", "/admin/automation/history"]
 
 

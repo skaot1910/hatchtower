@@ -63,10 +63,8 @@
             if (data.monitor.down_since) document.getElementById("panel-down-since").textContent = data.monitor.down_since;
           }
           if (status) {
-            status.classList.toggle("is-bad", !data.monitor.healthy);
-            status.textContent = data.monitor.healthy
-              ? tr("Monitoring aktiv") + " · " + data.monitor.last_ok
-              : (data.monitor.error || tr("Monitoring startet …"));
+            status.hidden = data.monitor.healthy;      // only worth a line when something is wrong
+            status.textContent = data.monitor.error || tr("Monitoring startet …");
           }
         })
         .catch(function () {});
@@ -513,7 +511,7 @@
     load();
   }
 
-  // ---- Statusfilter in der Übersicht (Mehrfachauswahl, Standard: alle) ---------------
+  // ---- Suche und Statusfilter in der Übersicht (Mehrfachauswahl, Standard: alle), erst ab einigen Servern ----
   function startStatusFilter() {
     var bar = document.getElementById("status-filter");
     var grid = document.getElementById("server-grid");
@@ -524,6 +522,7 @@
     var selected = [];   // leer = alle
     var tagBar = document.getElementById("tag-filter");
     var tag = "";
+    var search = document.getElementById("server-search");
 
     function stateOf(card) {
       var m = card.className.match(/\bstate-(\S+)/);
@@ -534,11 +533,13 @@
       var cards = grid.querySelectorAll(".server-card");
       var counts = { all: cards.length };
       var visible = 0;
+      var term = search ? search.value.trim().toLowerCase() : "";
       cards.forEach(function (card) {
         var st = stateOf(card);
         counts[st] = (counts[st] || 0) + 1;
         var show = selected.length === 0 || selected.some(function (group) { return group.split(" ").indexOf(st) !== -1; });
         if (tag) show = show && (card.dataset.tags || "").split("|").indexOf(tag) !== -1;
+        if (term) show = show && (card.dataset.name + " " + card.dataset.game + " " + (card.dataset.tags || "")).toLowerCase().indexOf(term) !== -1;
         card.classList.toggle("filtered-out", !show);
         if (show) visible++;
       });
@@ -564,6 +565,7 @@
         apply();
       });
     });
+    if (search) search.addEventListener("input", apply);
     if (tagBar) {
       tagBar.querySelectorAll("[data-tag]").forEach(function (b) {
         b.addEventListener("click", function () {
@@ -577,15 +579,17 @@
     apply();
   }
 
-  // ---- Sortierung der Übersicht (pro Browser gemerkt) -------------------------------
+  // ---- Sortierung der Übersicht (pro Browser gemerkt; ohne Auswahlfeld: online zuerst) ----
   var STATUS_ORDER = { running: 0, starting: 1, stopping: 2, offline: 3, suspended: 4, unknown: 5 };
 
   function startSort() {
     var select = document.getElementById("sort-select");
     var grid = document.getElementById("server-grid");
-    if (!select || !grid) return;
-    try { select.value = localStorage.getItem("hatchtower.sort") || "status-online"; } catch (e) { /* Standard */ }
-    if (!select.value) select.value = "status-online";
+    if (!grid) return;
+    if (select) {
+      try { select.value = localStorage.getItem("hatchtower.sort") || "status-online"; } catch (e) { /* Standard */ }
+      if (!select.value) select.value = "status-online";
+    }
 
     function nameOf(card) {
       var h = card.querySelector(".card-head h2");
@@ -598,7 +602,7 @@
     }
 
     function apply() {
-      var mode = select.value;
+      var mode = select ? select.value : "status-online";
       var cards = Array.prototype.slice.call(grid.querySelectorAll(".server-card"));
       cards.sort(function (a, b) {
         var fav = (b.classList.contains("is-favorite") ? 1 : 0) - (a.classList.contains("is-favorite") ? 1 : 0);
@@ -613,7 +617,7 @@
       if (changed) cards.forEach(function (c) { grid.appendChild(c); });
     }
 
-    select.addEventListener("change", function () {
+    if (select) select.addEventListener("change", function () {
       try { localStorage.setItem("hatchtower.sort", select.value); } catch (e) { /* Speicher nicht verfügbar (z. B. privater Modus) */ }
       apply();
     });

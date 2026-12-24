@@ -3,6 +3,7 @@
 {% import "_admin.html" as ad with context %}
 {% block title %}{{ _("Ports") }} · {{ brand.name }}{% endblock %}
 {% block content %}
+<a class="backlink" href="/admin/connection">← {{ _("Panel") }}</a>
 <div class="page-head">
   <div>
     <h1>{{ _("Ports") }} {{ gl.term("port") }}</h1>

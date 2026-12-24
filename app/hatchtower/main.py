@@ -52,14 +52,8 @@ templates.env.filters["hash_version"] = lambda v: __import__("hashlib").sha256(
 NAV_SECTIONS = {
     "users": [
         ("/admin/users", "Benutzer", ("/admin/users/",)),
-        ("/admin/users/new", "Neue Benutzer", ("/admin/users/invite",)),
+        ("/admin/users/new", "Einladungen", ("/admin/users/invite",)),
         ("/admin/groups", "Rechtegruppen", ()),
-        ("/admin/audit", "Audit-Log", ()),
-    ],
-    "servers": [
-        ("/admin/servers", "Alle Server", ()),
-        ("/admin/servers/new", "Server anlegen", ()),
-        ("/admin/ports", "Ports", ()),
     ],
     "appearance": [
         ("/admin/appearance", "Erscheinungsbild", ()),
@@ -70,11 +64,12 @@ NAV_SECTIONS = {
     ],
     "system": [
         ("/admin/system", "Zustand", ()),
-        ("/admin/connection", "Panel", ()),
-        ("/admin/network", "Netzwerk", ()),
+        ("/admin/connection", "Panel", ("/admin/ports",)),
+        ("/admin/network", "Allgemein", ()),
         ("/admin/mail", "E-Mail", ()),
         ("/admin/notify", "Benachrichtigungen", ()),
         ("/admin/data", "Daten", ()),
+        ("/admin/audit", "Audit-Log", ()),
         ("/admin/updates", "Updates", ("/admin/system/update",)),
     ],
 }

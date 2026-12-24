@@ -76,7 +76,7 @@ door that keeps the panel inside the home network.
   from network traffic – always showing which source decided, with a short history
 - **File manager**: view, upload, download (also as ZIP), edit, rename, delete
 - **Permissions per user and server**, permission groups compared side by side, and **invite links**
-- **Automations**: restart after a crash, scheduled starts/stops/restarts with in-game warning, editable schedules
+- **Schedules**: restart after a crash, scheduled starts/stops/restarts with in-game warning, editable schedules
   and a history of every run
 - **Backups** to a drive or SMB share, checked after writing and **restorable** in a few clicks; the panel's own
   backups can be downloaded too
@@ -241,7 +241,7 @@ Keys are stored encrypted and never shown again. Change them under **System → 
 ## 8. Users and permissions
 
 - **Owner** may do everything; **users** only what you allow, **per server**.
-- **Invite** people under **Users → By invitation link** – they choose their own password. You can attach a
+- **Invite** people under **Users → Invitations** – they choose their own password. You can attach a
   permission group and servers to the invitation.
 - **Permissions**: open a user → *Permissions per server*, pick a group or single permissions.
   "All servers, including future ones" also covers new servers.
@@ -326,9 +326,9 @@ Then delete the Hatchtower API keys in your panel. Backups on your backup drive 
 ## 12. Security
 
 - From the internet only via a **reverse proxy with HTTPS** (Caddy, Nginx, Pangolin …) and enter its IP
-  under **System → Network → Reverse proxy IPs** – see [Reverse proxy and Pangolin](docs/reverse-proxy.md).
+  under **System → General → Reverse proxy IP** – see [Reverse proxy and Pangolin](docs/reverse-proxy.md).
 - Keep the **panel private**; only Hatchtower needs to be reachable.
-- At home, downloads to the outside use your upload; cap them under **System → Network** if needed.
+- At home, downloads to the outside use your upload; cap them under **System → General** if needed.
 - Protect the client key (dedicated user, Allowed IPs, 2FA).
 - Finish the setup right after installing and give people only the permissions they need.
 

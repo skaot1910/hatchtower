@@ -79,7 +79,7 @@ deshalb Hatchtower: eine kleine, sichere Haustür, hinter der das Panel im Heimn
   Netzwerk-Traffic geschätzt – immer mit der Quelle, die entschieden hat, und einem kurzen Verlauf
 - **Dateiverwaltung**: ansehen, hochladen, herunterladen (auch als ZIP), bearbeiten, umbenennen, löschen
 - **Rechte pro Benutzer und Server**, Rechtegruppen im direkten Vergleich und **Einladungslinks**
-- **Automationen**: Neustart nach Absturz, geplantes Starten/Stoppen/Neustarten mit Vorwarnung im Spiel, Zeitpläne
+- **Zeitpläne**: Neustart nach Absturz, geplantes Starten/Stoppen/Neustarten mit Vorwarnung im Spiel,
   bearbeitbar, Verlauf aller Ausführungen
 - **Backups** auf ein Laufwerk oder eine SMB-Freigabe, nach dem Schreiben geprüft und mit wenigen Klicks
   **wiederherstellbar**; auch die Backups des Panels lassen sich herunterladen
@@ -95,7 +95,7 @@ deshalb Hatchtower: eine kleine, sichere Haustür, hinter der das Panel im Heimn
   (Pelican und Calagopus übernehmen sie direkt, bei Pterodactyl gibt es die Datei und die Schritte dazu)
 - **Hilfe für Einsteiger**: ein „?“ neben Fachwörtern, eine Checkliste „Erste Schritte“, verständliche
   Fehlermeldungen und Hinweise bei typischen Startproblemen (EULA, Java-Version, Port belegt, RAM, Speicher)
-- **Read-Only-Modus**, eigener Name und Logo, dunkles und helles Farbschema, Deutsch und Englisch
+- **Modus „Nur lesen“**, eigener Name und Logo, dunkles und helles Farbschema, Deutsch und Englisch
 
 ## 3. Screenshots
 
@@ -244,7 +244,7 @@ Die Keys werden verschlüsselt gespeichert und nie wieder angezeigt. Ändern unt
 ## 8. Benutzer und Rechte
 
 - **Owner** dürfen alles, **Benutzer** nur, was du freigibst – **pro Server**.
-- **Einladen** unter **Benutzer → Per Einladungslink** – die Person wählt ihr Passwort selbst. Eine Rechtegruppe
+- **Einladen** unter **Benutzer → Einladungen** – die Person wählt ihr Passwort selbst. Eine Rechtegruppe
   und Server lassen sich gleich mitgeben.
 - **Rechte**: Benutzer öffnen → *Rechte pro Server*, Gruppe oder einzelne Rechte wählen.
   „Alle Server, auch künftige“ gilt auch für neue Server.
@@ -325,19 +325,19 @@ Danach die Hatchtower-API-Keys im Panel löschen. Backups auf dem Backup-Laufwer
 | Backup-Ziel nicht beschreibbar | Den `chown`-Befehl aus der Meldung auf dem **Proxmox-Host** ausführen |
 | Owner-Passwort vergessen | `hatchtower reset-password` |
 | Etwas anderes | `hatchtower selftest`, `journalctl -u hatchtower -f` |
-| Hilfe holen | Support-Bericht anhängen (**System → Status** oder `hatchtower support`) – ohne Keys und Passwörter |
+| Hilfe holen | Support-Bericht anhängen (**System → Zustand** oder `hatchtower support`) – ohne Keys und Passwörter |
 
 ## 12. Sicherheit
 
 - Aus dem Internet nur über einen **Reverse-Proxy mit HTTPS** (Caddy, Nginx, Pangolin …) und dessen IP unter
-  **System → Netzwerk → Reverse-Proxy-IPs** eintragen – siehe [Reverse-Proxy und Pangolin](docs/reverse-proxy.de.md).
+  **System → Allgemein → IP des Reverse-Proxys** eintragen – siehe [Reverse-Proxy und Pangolin](docs/reverse-proxy.de.md).
 - Das **Panel privat lassen**; nur Hatchtower muss erreichbar sein.
-- Zu Hause laufen Downloads nach außen über deinen Upload; begrenzen unter **System → Netzwerk**.
+- Zu Hause laufen Downloads nach außen über deinen Upload; begrenzen unter **System → Allgemein**.
 - Den Client-Key schützen (eigener Benutzer, Allowed IPs, 2FA).
 - Die Einrichtung gleich nach der Installation abschließen und nur nötige Rechte vergeben.
 
 Eingebaut: Argon2id-Passwort-Hashes, Sperre nach Fehlversuchen, CSRF-Schutz, strenge CSP, Rechteprüfung auf dem
-Server, erzwungener Read-Only-Modus, verschlüsselte Ablage der Keys.
+Server, erzwungener Modus „Nur lesen“, verschlüsselte Ablage der Keys.
 
 **Sicherheitslücke gefunden?** Bitte vertraulich melden, nicht als Issue – siehe [SECURITY.md](SECURITY.md).
 
