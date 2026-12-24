@@ -24,7 +24,7 @@ from . import audit, backups, db, downloads, i18n, security
 from .backups import BackupError, has, user_may
 from .ptero import PteroError
 from .main import (app, back, check_csrf, check_csrf_header, current_user, deny, fail, get_server_or_deny, ip_of, is_https,
-                   render, require, require_owner, server_names, settings, vault)
+                   render, require, require_owner, server_context, server_names, settings, vault)
 from .routes_files import clean_path, files_back, files_fail, valid_name
 from .views import fmt_dt, fmt_size
 
@@ -161,7 +161,9 @@ def picked_server(ident: str) -> dict | None:
 
 def render_backups(request: Request, user, tab: str, **context):
     """One tab of the backups page. Running operations and results of finished ones show on every tab."""
-    return render(request, "backups.html", tab=tab, page_tabs=backup_tabs(user), plain_http=not is_https(request),
+    server_ctx = server_context(request, user, (context.get("from_server") or {}).get("identifier", ""))
+    return render(request, "backups.html", tab=tab, plain_http=not is_https(request),
+                  server_ctx=server_ctx, page_tabs=None if server_ctx else backup_tabs(user), own_tabs=backup_tabs(user),
                   page_tab=BACKUP_SUBPAGES.get(tab, tab), page_tabs_label="Backups", active=active_for(user),
                   can_create=user.can_any("backups.manage"),
                   finished=finished_results(user, request.query_params.get("done", "")), **context)

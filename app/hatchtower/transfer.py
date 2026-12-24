@@ -23,7 +23,7 @@ from .notify import EVENTS
 MAGIC = b"HATCHTOWER-EXPORT-1\n"
 FORMAT = "hatchtower-export"
 SECRET_SETTINGS = ("conn_app_key", "conn_client_key", "mail_password_enc")
-SKIP_SETTINGS = ("setup_token_hash", "setup_token_created")
+SKIP_SETTINGS = ("setup_token_hash", "setup_token_created", "setup_open", "setup_draft_panel")
 # Exporte älterer Versionen hatten genau einen Discord-Webhook in den Einstellungen
 LEGACY_DISCORD = ("status_discord_url_enc", "status_discord_enabled", "status_discord_fields", "status_discord_msg")
 # … und genau einen Benachrichtigungs-Webhook

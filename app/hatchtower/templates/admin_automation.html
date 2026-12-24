@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Zeitpläne") }} · {{ brand.name }}{% endblock %}
 {% block content %}
+{% import "_server_tabs.html" as st with context %}
 {% if from_server %}<a class="backlink" href="/servers/{{ from_server.identifier }}">← {{ from_server.name }}</a>{% endif %}
+{% if server_ctx %}{{ st.tabs(server_ctx, user, "schedules") }}{% endif %}
+{% set here = "server=" ~ from_server.identifier ~ ("&from=server" if server_ctx else "") if from_server else "" %}
 <div class="page-head">
   <div><h1>{{ _("Zeitpläne") }}</h1><p class="muted">{{ _("Hatchtower führt Zeitpläne selbst aus und startet auf Wunsch abgestürzte Server neu. {panel} wird nur angefragt, wenn etwas auszuführen ist.") }}</p></div>
-  {% if tab not in ("/admin/automation/new", "/admin/automation/edit") %}<div class="head-tools"><a class="btn btn-primary" href="/admin/automation/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuer Zeitplan für {name}", name=from_server.name) if from_server else _("Neuer Zeitplan") }}</a></div>{% endif %}
+  {% if tab not in ("/admin/automation/new", "/admin/automation/edit") %}<div class="head-tools"><a class="btn btn-primary" href="/admin/automation/new{% if here %}?{{ here }}{% endif %}">{{ _("Neuer Zeitplan für {name}", name=from_server.name) if from_server and not server_ctx else _("Neuer Zeitplan") }}</a></div>{% endif %}
 </div>
 {% if settings.read_only %}<div class="alert">{{ _("Hatchtower steht auf „Nur lesen“. Zeitpläne werden gespeichert, aber nicht ausgeführt.") }}</div>{% endif %}
 
@@ -46,7 +49,8 @@
   <form method="get" action="/admin/automation" class="filters list-filter">
     <label class="sr-only" for="f-q">{{ _("Name") }}</label>
     <input type="search" id="f-q" name="q" value="{{ filter.q }}" maxlength="80" placeholder="{{ _("Name enthält …") }}">
-    {% if filter_servers|length > 1 %}
+    {% if server_ctx %}<input type="hidden" name="server" value="{{ server_ctx.identifier }}"><input type="hidden" name="from" value="server">
+    {% elif filter_servers|length > 1 %}
     <label class="sr-only" for="f-server">{{ _("Server") }}</label>
     <select id="f-server" name="server"><option value="">{{ _("Alle Server") }}</option>{% for ident, name in filter_servers %}<option value="{{ ident }}" {% if ident == filter.server %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
     {% endif %}
@@ -57,7 +61,7 @@
     <label class="sr-only" for="f-state">{{ _("Zustand") }}</label>
     <select id="f-state" name="state"><option value="">{{ _("Aktive und pausierte") }}</option><option value="on" {% if filter.state == "on" %}selected{% endif %}>{{ _("Nur aktive") }}</option><option value="off" {% if filter.state == "off" %}selected{% endif %}>{{ _("Nur pausierte") }}</option></select>
     <button class="btn btn-sm" type="submit">{{ _("Filtern") }}</button>
-    {% if filter.active %}<a class="btn btn-ghost btn-sm" href="/admin/automation">{{ _("Filter zurücksetzen") }}</a>{% endif %}
+    {% if ((filter.q or filter.action or filter.state) if server_ctx else filter.active) %}<a class="btn btn-ghost btn-sm" href="/admin/automation{% if server_ctx %}?{{ here }}{% endif %}">{{ _("Filter zurücksetzen") }}</a>{% endif %}
     <span class="faint small list-count">{{ _("{n} von {total}", n=schedules|length, total=schedules_total) }}</span>
   </form>
   {% endif %}
@@ -89,6 +93,7 @@
   </div>
   {% elif schedules_total %}<p class="faint">{{ _("Kein Zeitplan passt zum Filter.") }}</p>
   {% else %}<p class="faint">{{ _("Noch keine Zeitpläne.") }}</p>{% endif %}
+  {% if from_server %}<p class="small muted">{{ _("Neustart nach Absturz:") }} {{ _("eingeschaltet") if crash_restart else _("aus") }} · <a href="/admin/automation/crash">{{ _("ändern") }}</a></p>{% endif %}
 </section>
 {% endif %}
 

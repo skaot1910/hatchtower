@@ -5,7 +5,7 @@ from urllib.parse import unquote
 
 import pytest
 
-from hatchtower import db, permissions, routes_servers
+from hatchtower import db, main, permissions, routes_servers, setup
 from hatchtower.config import DB_KEYS
 
 from conftest import PASSWORD
@@ -85,7 +85,7 @@ def test_checkliste_trennt_modus_und_admin_key(world, monkeypatch):
     assert routes_servers.first_steps([{}]) is None
 
 
-# -- Wizard: options -----------------------------------------------------------------------------
+# -- Wizard: preselections -----------------------------------------------------------------------
 
 def _checked(page: str, name: str) -> str:
     for part in page.split("<input ")[1:]:
@@ -95,19 +95,28 @@ def _checked(page: str, name: str) -> str:
     return ""
 
 
-def test_optionen_empfehlen_steuern_und_zeigen_danach_das_gespeicherte(world):
+def test_zweck_empfiehlt_steuern_und_zeigt_danach_das_gespeicherte(world, monkeypatch):
+    monkeypatch.setattr(main.settings, "admin_key", "")
     c = _owner(world)
-    _set("DELETE FROM app_settings WHERE key = ?", DB_KEYS["mode"])
-    page = c.get("/setup?step=options").text
-    assert _checked(page, "mode") == "read-write" and _checked(page, "default_view") == "simple"
-    c.post("/admin/connection/options", data={"csrf": c.csrf, "mode": "read-only", "default_view": "full",
-                                              "next": "/setup?step=options"})
-    with db.connect() as con:
-        stored = con.execute("SELECT value FROM app_settings WHERE key = ?", (DB_KEYS["mode"],)).fetchone()[0]
-    assert stored == "read-only"
-    world.read_only()
-    page = c.get("/setup?step=options").text
-    assert _checked(page, "mode") == "read-only" and _checked(page, "default_view") == "full"
+    _set("DELETE FROM app_settings WHERE key = ?", setup.GOAL_KEY)
+    assert _checked(c.get("/setup?step=goal").text, "goal") == "control"
+    assert c.post("/setup/goal", data={"csrf": c.csrf, "goal": "?"}).headers["location"].startswith("/setup?step=goal")
+    c.post("/setup/goal", data={"csrf": c.csrf, "goal": "view"})
+    assert db.get_setting(DB_KEYS["mode"]) == "read-only" and _checked(c.get("/setup?step=goal").text, "goal") == "view"
+    c.post("/setup/goal", data={"csrf": c.csrf, "goal": "create"})
+    assert db.get_setting(DB_KEYS["mode"]) == "read-write"
+
+
+def test_ansicht_fuer_freunde_zeigt_das_gespeicherte(world):
+    c = _owner(world)
+    setup.set_open(True)
+    _set("DELETE FROM app_settings WHERE key = 'default_view'")
+    assert _checked(c.get("/setup?step=friends").text, "default_view") == "simple"
+    r = c.post("/setup/friends", data={"csrf": c.csrf, "public_host": "http://falsch", "default_view": "full"})
+    assert r.headers["location"].startswith("/setup?step=friends") and db.get_setting("default_view") == ""
+    c.post("/setup/friends", data={"csrf": c.csrf, "public_host": "play.example.com", "default_view": "full"})
+    assert db.get_setting("public_host") == "play.example.com"
+    assert _checked(c.get("/setup?step=friends").text, "default_view") == "full"
 
 
 # -- Preview, server page ------------------------------------------------------------------------
@@ -123,7 +132,8 @@ def test_vorschau_zeigt_ansicht_knoepfe_und_menue_der_person(world):
 def test_serverseite_fuehrt_zu_backups_zeitplaenen_und_einstellungen(world):
     c = _owner(world)
     page = c.get("/servers/srv-a").text
-    for href in ("/servers/srv-a/files", "/admin/backups/stored?server=srv-a", "/admin/automation?server=srv-a",
+    for href in ("/servers/srv-a/files", "/admin/backups/stored?server=srv-a&amp;from=server",
+                 "/admin/automation?server=srv-a&amp;from=server",
                  "/servers/srv-a/settings"):
         assert f'<a href="{href}">' in page, href
     assert 'aria-current="page">Dateien' in c.get("/servers/srv-a/files").text

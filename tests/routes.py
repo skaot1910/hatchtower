@@ -31,6 +31,7 @@ class Route:
     access: str
     what: str
     perm: str | None = None
+    also: str | None = None          # dieses Recht reicht statt perm auch
     csrf: str | None = None          # form | header | prelogin
     write: bool = False              # schreibt nach Pterodactyl / Wings
     case: str = ""                   # Variante derselben Route (z. B. Power-Signal)
@@ -168,14 +169,16 @@ ROUTES: tuple[Route, ...] = (
       csrf="form"),
     R("POST", "/servers/{ident}/files/backup", "server", "Auswahl zu einem Backup-Job hinzufügen", perm="backups.manage",
       csrf="form", form={"dir": "/", "names": "a.txt", "job_id": "new"}),
-    R("GET", "/servers/{ident}/settings", "server", "Serverangaben in Hatchtower", perm="server.manage"),
+    R("GET", "/servers/{ident}/settings", "server",
+      "Einstellungen: Anzeige in Hatchtower und Einstellungen im Panel (jeweils nur mit dem Recht)", perm="server.manage",
+      also="admin.view"),
     R("POST", "/servers/{ident}/settings", "server", "Serverangaben speichern", perm="server.manage", csrf="form",
       form={"ingame_name": "Gekapert", "game_name": "Gekapert", "public_address": "evil.example:1"}),
     R("POST", "/servers/{ident}/logo", "server", "Serverlogo hochladen", perm="server.manage", csrf="form",
       upload="logo"),
     R("POST", "/servers/{ident}/logo/delete", "server", "Serverlogo entfernen", perm="server.manage", csrf="form"),
     R("GET", "/servers/{ident}/admin", "server",
-      "Panel-Einstellungen (Ändern nur mit Admin-Key und dem jeweiligen Recht)", perm="admin.view"),
+      "Frühere Seite der Panel-Einstellungen: leitet auf die Einstellungen um", perm="admin.view"),
     R("POST", "/servers/{ident}/admin/details", "server", "Name und Beschreibung im Panel ändern", perm="admin.details",
       csrf="form", write=True, form={"name": "Gekapert", "description": "x"}),
     R("POST", "/servers/{ident}/admin/build", "server", "RAM, CPU, Speicher und Limits im Panel ändern",
@@ -196,8 +199,10 @@ ROUTES: tuple[Route, ...] = (
 
     # -- Owner: Einrichtung und Verbindung --------------------------------------------------
     R("GET", "/setup", "owner", "Einrichtungsassistent (vor dem ersten Konto öffentlich)"),
-    R("POST", "/setup/legal", "owner", "Assistent: Vorlagen für Impressum/Datenschutz anlegen (bleiben aus)", csrf="form",
-      form={"page__impressum": "1", "sprache": "de"}),
+    R("POST", "/setup/goal", "owner", "Assistent: Zweck (nur ansehen, steuern, auch Server anlegen), setzt den Modus",
+      csrf="form", form={"goal": "control"}),
+    R("POST", "/setup/friends", "owner", "Assistent: Adresse und Ansicht für Freunde", csrf="form",
+      form={"public_host": "evil.example", "default_view": "full"}),
     R("GET", "/admin/connection", "owner", "System → Panel: Verbindung zum Panel (Pterodactyl, Pelican, Calagopus)"),
     R("GET", "/admin/connection/wizard", "owner", "Verbindung reparieren / anderes Panel: Assistent mit frischem Entwurf"),
     R("POST", "/admin/connection/check", "owner", "Assistent: Eingaben in den Entwurf und prüfen (nur lesend, speichert nichts)",
@@ -242,9 +247,9 @@ ROUTES: tuple[Route, ...] = (
       form={"node": "1", "ip": "10.0.0.1", "ports": "30000-30001"}),
     R("POST", "/admin/ports/delete", "owner", "Freie Ports eines Nodes löschen", csrf="form",
       form={"node": "1", "alloc": "12"}),
-    R("POST", "/admin/connection/options", "owner", "Modus (im Assistenten auch öffentliche Adresse, Proxy, Zeitzone)",
+    R("POST", "/admin/connection/options", "owner", "System → Panel: Modus",
       csrf="form",
-      form={"mode": "read-write", "public_host": "evil.example", "timezone": "UTC"}),
+      form={"mode": "read-write"}),
 
     # -- Owner: Benutzer und Rechte ---------------------------------------------------------
     R("GET", "/admin/users", "owner", "Benutzerliste"),
@@ -497,7 +502,8 @@ def render_markdown() -> str:
         if access in ("server", "automation", "backup"):
             out += ["| Methode | Pfad | Recht | CSRF | Pterodactyl | Zweck |", "|---|---|---|---|---|---|"]
             for r in rows:
-                out.append(f"| {r.method} | `{r.path}` | `{r.perm}` | {CSRF_TEXT[r.csrf]} | "
+                perm = f"`{r.perm}`" + (f" oder `{r.also}`" if r.also else "")
+                out.append(f"| {r.method} | `{r.path}` | {perm} | {CSRF_TEXT[r.csrf]} | "
                            f"{'schreibt' if r.write else 'liest'} | {r.what} |")
         else:
             out += ["| Methode | Pfad | CSRF | Zweck |", "|---|---|---|---|"]

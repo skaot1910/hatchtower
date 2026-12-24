@@ -520,6 +520,11 @@ def load_server(user: UserContext, ident: str) -> dict | None:
     return server_view(row, user, vault, settings.timezone, db.get_setting("public_host"))
 
 
+def server_context(request: Request, user: UserContext, ident: str) -> dict | None:
+    """The server whose tabs a page shows: backups and schedules opened from the server page (?from=server)."""
+    return load_server(user, ident) if ident and request.query_params.get("from") == "server" else None
+
+
 def get_server_or_deny(request: Request, user: UserContext, ident: str) -> dict:
     server = load_server(user, ident)
     if server is None:

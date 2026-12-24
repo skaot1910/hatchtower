@@ -74,6 +74,18 @@ def test_wiederherstellungen_stehen_unter_den_gespeicherten_backups(world):
     assert "Welt0" in c.get("/admin/backups/restores").text
 
 
+def test_backups_und_zeitplaene_eines_servers_behalten_seine_reiter(world):
+    c = _owner(world)
+    for path in ("/admin/backups/stored?server=srv-a", "/admin/backups?jserver=srv-a", "/admin/backups/new?server=srv-a",
+                 "/admin/automation?server=srv-a", "/admin/automation/new?server=srv-a"):
+        page = c.get(path + "&from=server").text
+        assert 'class="subnav server-tabs"' in page and page.count('<nav class="subnav') == 1, path
+        assert '<a href="/" class="active"' in page, path                    # menu: still at the server
+        assert "server-tabs" not in c.get(path).text, path
+    gast = world.client(world.user("gast", grants={"srv-b": {"backups.view"}}))
+    assert "server-tabs" not in gast.get("/admin/backups?jserver=srv-a&from=server").text
+
+
 # -- Overview ------------------------------------------------------------------------------------
 
 def _more_servers(n: int) -> None:
@@ -135,7 +147,7 @@ def test_erstes_konto_uebernimmt_sprache_und_zeitzone(world):
     c.cookies.set(main.LANG_COOKIE, "en")
     r = c.post("/setup/owner", data={"token": setup.new_setup_token(), "username": "chef", "password": PASSWORD,
                                      "repeat": PASSWORD, "prelogin": token, "timezone": "America/New_York"})
-    assert r.status_code == 303 and r.headers["location"] == "/setup?step=panel"
+    assert r.status_code == 303 and r.headers["location"] == "/setup?step=goal"
     with db.connect() as con:
         assert con.execute("SELECT language FROM users WHERE username = 'chef'").fetchone()[0] == "en"
     assert db.get_setting("default_language") == "en"
@@ -182,6 +194,66 @@ def test_verfallener_entwurf_behaelt_panel_und_adresse(world, first_setup):
     assert APP not in page and APP not in str(db.get_setting(setup.DRAFT_PANEL_KEY))
     c.post("/admin/connection/discard", data={"csrf": c.csrf})
     assert setup.draft_start(world.ids["olga"], main.settings, main.vault)["url"] == ""
+
+
+def test_einrichtung_laesst_sich_fortsetzen(world, monkeypatch, first_setup):
+    """Goal, panel, client key, review, friends, done: leaving in between leads back to the open step."""
+    c = first_setup
+    db.set_setting(setup.GOAL_KEY, "", None)
+    setup.set_open(True)
+    assert c.get("/").headers["location"] == "/setup"
+    page = c.get("/setup").text
+    assert 'name="goal"' in page and "Schritt 2 von 7" in page and _menu(page) == ["/setup"]
+    r = c.post("/setup/goal", data={"csrf": c.csrf, "goal": "control"})
+    assert r.headers["location"] == "/setup?step=panel"
+    r = c.post("/admin/connection/check", data={"csrf": c.csrf, "step": "panel", "panel_type": "pterodactyl",
+                                                "panel_url": "https://panel.test", "app_key": APP})
+    assert r.headers["location"] == "/setup?step=client" and 'name="client_key"' in c.get("/setup").text
+    r = c.post("/admin/connection/check", data={"csrf": c.csrf, "step": "client", "client_key": "ptlc_" + "b" * 43})
+    assert r.headers["location"] == "/setup?step=review" and 'name="confirm"' in c.get("/setup").text
+    for name, value in (("pterodactyl_url", "https://panel.test"), ("app_key", APP), ("client_key", "ptlc_x")):
+        monkeypatch.setattr(main.settings, name, value)                      # saved
+    setup._drafts.clear()
+    assert "Einrichtung fortsetzen" in c.get("/").text
+    page = c.get("/setup").text
+    assert 'name="public_host"' in page and 'href="/setup?step=review"' not in page
+    assert c.get("/setup?step=panel").headers["location"] == "/setup?step=friends"     # never into the repair
+    c.get("/setup?step=done")
+    assert not setup.is_open() and "Einrichtung fortsetzen" not in c.get("/").text
+    assert c.get("/setup").headers["location"] == c.get("/setup?step=client").headers["location"] == "/admin/connection"
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_ein_key_reicht_zum_anlegen(world, monkeypatch, first_setup, missing):
+    from hatchtower import routes_admin
+    checked = []
+
+    async def rights(key, **connection):
+        checked.append((key, connection["pterodactyl_url"]))
+        return [{"ok": not missing, "need": "Servers: Read & Write", "label": "x"}]
+    monkeypatch.setattr(routes_admin, "test_admin_key", rights)
+    monkeypatch.setattr(main.settings, "admin_key", "")
+    c = first_setup
+    c.post("/setup/goal", data={"csrf": c.csrf, "goal": "create"})
+    r = c.post("/admin/connection/check", data={"csrf": c.csrf, "step": "panel", "panel_type": "calagopus",
+                                                "panel_url": "http://192.168.1.10", "app_key": "k" * 40})
+    assert checked == [("k" * 40, "http://192.168.1.10")]
+    if missing:
+        assert r.headers["location"] == "/setup?step=panel"
+        page = c.get("/setup?step=panel").text
+        assert "noch keine Server anlegen" in page and "Servers: Read &amp; Write" in page and "Weiter, ohne etwas zu ändern" in page
+    r = c.post("/admin/connection/save", data={"csrf": c.csrf, "confirm": "1"})
+    assert r.headers["location"].startswith("/setup?step=friends")
+    assert main.vault.decrypt(db.get_setting(DB_KEYS["admin_key"])) == (None if missing else "k" * 40)
+
+
+def test_falscher_einrichtungscode_bleibt_im_feld(world):
+    with db.connect() as con:
+        con.execute("DELETE FROM users")
+    c, token = world.anonymous_with_prelogin()
+    r = c.post("/setup/owner", data={"token": "ABCD-EFGH", "username": "chef", "password": PASSWORD, "repeat": PASSWORD,
+                                     "prelogin": token})
+    assert r.status_code == 400 and 'value="ABCD-EFGH"' in r.text and PASSWORD not in r.text
 
 
 def test_letzter_schritt_nennt_das_naechste(world, monkeypatch):

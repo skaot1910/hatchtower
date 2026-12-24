@@ -17,15 +17,19 @@
     </div>
   </div>
 
-  <ol class="setup-steps">
-    {% if not repair %}<li class="{{ 'is-active' if step == 'owner' else 'is-done' }}">{{ _("Konto") }}</li>{% endif %}
-    {% set ns = namespace(passed=(step == 'owner')) %}
-    {% for key, label in steps %}
-      {% set state = 'is-active' if key == step else ('' if ns.passed else 'is-done') %}
-      {% if key == step %}{% set ns.passed = true %}{% endif %}
-      <li class="{{ state }}">{% if step != 'owner' and state != 'is-active' %}<a href="/setup?step={{ key }}">{{ _(label) }}</a>{% else %}{{ _(label) }}{% endif %}</li>
-    {% endfor %}
-  </ol>
+  {% set keys = steps | map(attribute=0) | list %}
+  {% set total = steps|length + (0 if repair else 1) %}
+  {% set number = 1 if step == 'owner' else keys.index(step) + (1 if repair else 2) %}
+  <div class="setup-progress">
+    <p><strong>{{ _("Schritt {n} von {total}", n=number, total=total) }}</strong>{% if step != 'done' %} · {{ _("Optional") if step == 'friends' else _("Pflichtschritt") }}{% endif %}</p>
+    <ol class="setup-steps">
+      {% if not repair %}<li class="{{ 'is-active' if step == 'owner' else 'is-done' }}"><span>{{ _("Konto") }}</span></li>{% endif %}
+      {% for key, label in steps %}
+      {% set index = loop.index + (0 if repair else 1) %}
+      <li class="{{ 'is-active' if index == number else ('is-done' if index < number else '') }}">{% if step != 'owner' and index < number and key not in (locked or ()) %}<a href="/setup?step={{ key }}">{{ _(label) }}</a>{% else %}<span>{{ _(label) }}</span>{% endif %}</li>
+      {% endfor %}
+    </ol>
+  </div>
 
   {% if repair %}
   <div class="hint">{{ _("Du reparierst die Verbindung oder verbindest ein anderes Panel. Die bisherige Verbindung bleibt aktiv, bis du im Schritt „Prüfen und speichern“ ausdrücklich speicherst.") }}</div>
@@ -33,14 +37,14 @@
 
   <section class="card setup-card">
     {% if step == 'owner' %}
-      <h2 class="card-h">{{ _("1. Dein Owner-Konto") }}</h2>
+      <h2 class="card-h">{{ _("Dein Owner-Konto") }}</h2>
       <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Das Owner-Konto verwaltet Hatchtower und darf alles. Der Einrichtungscode beweist, dass du Zugriff auf den Server hast, auf dem Hatchtower installiert ist – so kann niemand Fremdes die Einrichtung übernehmen.") }}</p>
       <p class="muted">{{ _("Gib den") }} <strong>{{ _("Einrichtungscode") }}</strong> {{ _("ein, den das Installationsskript angezeigt hat. Verloren? Auf dem Server neu erzeugen mit") }} <span class="mono">hatchtower setup-token</span>.</p>
       {% if error %}<div class="alert" role="alert">{{ _(error) }}</div>{% endif %}
       <form method="post" action="/setup/owner" class="form">
         <input type="hidden" name="prelogin" value="{{ prelogin }}">
         <input type="hidden" name="timezone" value="" data-browser-timezone>
-        <label>{{ _("Einrichtungscode") }}<input name="token" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono"></label>
+        <label>{{ _("Einrichtungscode") }}<input name="token" value="{{ setup_token }}" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono"></label>
         <label>{{ _("Benutzername") }}<input name="username" required maxlength="32" value="{{ username }}" autocomplete="username"></label>
         <div class="form-grid">
           <label>{{ _("Passwort") }}<input name="password" type="password" required minlength="15" autocomplete="new-password"></label>
@@ -49,42 +53,56 @@
         <p class="faint small">{{ _("Mindestens 15 Zeichen mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen. Dieses Konto darf alles, also gut aufbewahren.") }}</p>
         <button class="btn btn-primary" type="submit">{{ _("Konto anlegen und weiter") }}</button>
       </form>
-      <details class="legend setup-import">
+      <details class="legend setup-import"{% if importing %} open{% endif %}>
         <summary>{{ _("Oder: Daten aus einer anderen Hatchtower-Installation übernehmen") }}</summary>
         <p class="muted small">{{ _("Spielt eine Exportdatei ein (System → Daten in der alten Installation). Danach meldest du dich mit einem Konto aus der Datei an; Verbindung und Einstellungen sind schon eingetragen.") }}</p>
         <form method="post" action="/setup/import" enctype="multipart/form-data" class="form" data-busy="{{ _("Importiere …") }}">
           <input type="hidden" name="prelogin" value="{{ prelogin }}">
-          <label>{{ _("Einrichtungscode") }}<input name="token" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono"></label>
+          <label>{{ _("Einrichtungscode") }}<input name="token" value="{{ setup_token }}" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono"></label>
           <label>{{ _("Exportdatei (.htexport)") }}<input type="file" name="file" accept=".htexport" required></label>
           <label>{{ _("Passwort der Exportdatei") }}<input name="passphrase" type="password" required autocomplete="off"></label>
           <button class="btn btn-ghost" type="submit">{{ _("Importieren") }}</button>
         </form>
       </details>
     {% else %}
-      {% set keys = steps | map(attribute=0) | list %}
-      {% set number = keys.index(step) + (1 if repair else 2) %}
       {% set report = conn.report %}
-      {% if step == 'panel' %}
-      <h2 class="card-h">{{ number }}. {{ _("Panel verbinden") }} {{ gl.term("panel") }} {{ gl.term("apikey") }}</h2>
-      <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Hatchtower zeigt die Gameserver aus deinem Panel. Dafür braucht es die Adresse des Panels und einen Schlüssel (API-Key), mit dem es die Liste der Server und Nodes lesen darf.") }}</p>
-      {% if report %}{{ ck.checks(report, levels, areas, only=('panel', 'app')) }}{% endif %}
+      {% if step == 'goal' %}
+      <h2 class="card-h">{{ _("Was willst du mit Hatchtower machen?") }}</h2>
+      <form method="post" action="/setup/goal" class="form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <fieldset class="mode-choice">
+          <legend class="sr-only">{{ _("Was willst du mit Hatchtower machen?") }}</legend>
+          {% for key, title, text in (
+            ('control', _("Server steuern"), _("Starten, stoppen, Konsole, Dateien, Backups und Zeitpläne. Freunde dürfen nur, was du ihnen pro Server freigibst.")),
+            ('create', _("Auch neue Server anlegen"), _("Zusätzlich Server im Panel anlegen und RAM, Ports oder Startparameter ändern. Dafür braucht der API-Key im nächsten Schritt Schreibrechte.")),
+            ('view', _("Nur ansehen"), _("Status, Konsole mitlesen, Dateien herunterladen. Niemand kann etwas starten oder ändern, auch du nicht.")),
+          ) %}
+          <label class="mode-option">
+            <input type="radio" name="goal" value="{{ key }}" {% if conn.goal == key %}checked{% endif %}>
+            <span><strong>{{ title }}{% if key == 'control' %} <span class="tag tag-good">{{ _("Empfohlen") }}</span>{% endif %}</strong><span class="faint small">{{ text }}</span></span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        <button class="btn btn-primary" type="submit">{{ _("Weiter") }}</button>
+        <p class="faint small">{{ _("Du kannst das später unter System → Panel ändern.") }}</p>
+      </form>
+      {% elif step == 'panel' %}
+      <h2 class="card-h">{{ _("Panel verbinden") }} {{ gl.term("panel") }} {{ gl.term("apikey") }}</h2>
+      <p class="muted">{{ _("Hatchtower liest die Liste deiner Server und Nodes aus dem Panel. Dafür braucht es seine Adresse und einen API-Key.") }}</p>
+      {% if report %}{{ ck.checks(report, levels, areas, only=('panel', 'app')) }}
+      {% if not report.has_errors('panel', 'app') %}<p><a class="btn btn-ghost" href="/setup?step=client">{{ _("Weiter, ohne etwas zu ändern") }}</a></p>{% endif %}{% endif %}
       {{ cf.panel_form(conn, '/setup?step=panel') }}
       {% elif step == 'client' %}
-      <h2 class="card-h">{{ number }}. {{ _("Client-API-Key") }}</h2>
-      <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Der erste Key darf nur Listen lesen. Status, Konsole und Dateien – und auf Wunsch Starten und Stoppen – laufen bei {panel} über einen zweiten Key, den Client-Key.", panel=conn.panel.name) }}</p>
+      <h2 class="card-h">{{ _("Client-API-Key") }}</h2>
+      <p class="muted">{{ _("Mit dem ersten Key sieht Hatchtower, welche Server es gibt. Mit diesem zweiten liest es Status und Konsole und startet die Server.") }}</p>
       {% if report %}
         {% if report.has_errors('panel', 'app') %}{{ ck.checks(report, levels, areas, only=('panel', 'app'), show_ok=False, links=True) }}{% endif %}
         {% if 'client' not in report.skipped %}{{ ck.checks(report, levels, areas, only=('client',)) }}{% endif %}
       {% endif %}
       {{ cf.client_form(conn, '/setup?step=client') }}
-      {% elif step == 'nodes' %}
-      <h2 class="card-h">{{ number }}. {{ _("Wings-Server prüfen") }} {{ gl.term("wings") }}</h2>
-      <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Wings ist der Dienst auf jedem Node, der die Gameserver ausführt. Konsole, Downloads und Uploads gehen direkt zu Wings. Ist ein Wings nicht erreichbar, funktionieren Übersicht, Starten und Stoppen trotzdem – das ist dann eine Warnung, kein Fehler.") }}</p>
-      {% if report %}{{ ck.checks(report, levels, areas, only=('wings',)) }}{% endif %}
-      {{ cf.nodes_form(conn, '/setup?step=nodes') }}
       {% elif step == 'review' %}
-      <h2 class="card-h">{{ number }}. {{ _("Prüfen und speichern") }}</h2>
-      <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Bis hierhin ist nichts gespeichert. Hier siehst du, was gespeichert würde und was die Prüfung ergeben hat. Erst wenn du ausdrücklich bestätigst, werden die Zugangsdaten verschlüsselt auf diesem Server abgelegt. An deinem Panel und den Servern ändert Hatchtower dabei nichts.") }}</p>
+      <h2 class="card-h">{{ _("Prüfen und speichern") }}</h2>
+      <p class="muted">{{ _("Bis hierhin ist nichts gespeichert. Erst wenn du bestätigst, legt Hatchtower die Zugangsdaten verschlüsselt auf diesem Server ab.") }}</p>
       {% if not report %}
         <p>{{ _("Die aktuellen Angaben sind noch nicht geprüft.") }}</p>
         <form method="post" action="/admin/connection/check" class="form" data-busy="{{ _("Prüfe …") }}">
@@ -103,10 +121,15 @@
           </tbody>
         </table>
         <p class="faint small">{{ _("Keys werden nie vollständig angezeigt, auch hier nicht.") }}</p>
-        {{ ck.legend(levels) }}
-        {{ ck.checks(report, levels, areas, links=True) }}
-        <h3 class="check-area">{{ _("Was damit funktioniert") }}</h3>
-        {{ ck.features(report, levels) }}
+        {% if report.errors or report.warnings or report.skipped %}
+        {{ ck.checks(report, levels, areas, links=True, show_ok=False) }}
+        {% endif %}
+        <details class="legend">
+          <summary>{{ _("Alle Prüfungen und was damit funktioniert") }}</summary>
+          {{ ck.checks(report, levels, areas) }}
+          {{ ck.features(report, levels) }}
+          {{ ck.legend(levels) }}
+        </details>
         {% if report.ok_to_save %}
         <form method="post" action="/admin/connection/save" class="form confirm-box">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -117,64 +140,52 @@
         {% else %}
         <div class="alert">{{ _("Speichern ist gesperrt, bis die Fehler behoben sind. Geh dafür zum passenden Schritt (Links bei den Fehlern).") }}</div>
         {% endif %}
+        <details class="legend" id="wings"{% if report.area('wings')|selectattr('level', 'in', ('error', 'warning'))|list %} open{% endif %}>
+          <summary>{{ _("Hatchtower erreicht einen Node nicht? Andere Adresse eintragen") }}</summary>
+          {{ cf.nodes_form(conn, '/setup?step=review') }}
+        </details>
         <form method="post" action="/admin/connection/check" class="inline-form" data-busy="{{ _("Prüfe …") }}">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="review">
           <button class="btn btn-ghost" type="submit">{{ _("Erneut prüfen") }}</button>
         </form>
       {% endif %}
-      <form method="post" action="/admin/connection/discard" class="inline-form">
+      <form method="post" action="/admin/connection/discard" class="inline-form" data-confirm="{{ _("Alle Eingaben in diesem Assistenten verwerfen?") }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn btn-ghost" type="submit">{{ _("Verwerfen") }}</button>
         <span class="faint small">{{ _("Verwirft alle Eingaben. Die bisherige Verbindung bleibt unverändert.") if repair else _("Verwirft alle Eingaben dieses Assistenten.") }}</span>
       </form>
-      {% elif step == 'admin' %}
-      <h2 class="card-h">{{ number }}. {{ _("Server-Administration (optional)") }} {{ gl.term("adminkey") }}</h2>
-      <p><span class="check-level level-optional">{{ _("Optional") }}</span></p>
-      <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Mit einem zusätzlichen Admin-Key kann Hatchtower Server im Panel anlegen und ihre Einstellungen ändern: Name, RAM, CPU, Speicher, Ports, Startbefehl und Startvariablen. Ohne diesen Key funktioniert alles andere genauso, die Server-Administration bleibt dann gesperrt.") }}</p>
-      <div class="setup-question">
-        <p><strong>{{ _("Möchtest du mit Hatchtower auch neue Gameserver anlegen?") }}</strong></p>
-        <p class="faint small">{{ _("Wenn du nur Server steuern willst, die es im Panel schon gibt, brauchst du das nicht.") }}</p>
-        <a class="btn btn-primary btn-sm" href="#admin-key-form">{{ _("Ja – Admin-Key hinterlegen") }}</a>
-        <a class="btn btn-ghost btn-sm" href="/setup?step=options">{{ _("Nein – überspringen") }}</a>
-      </div>
-      <div id="admin-key-form">{{ cf.admin_key_form(conn, '/setup?step=admin', admin_key_masked, admin_check, admin_check_at) }}</div>
-      <p class="setup-skip"><a class="btn btn-ghost" href="/setup?step=options">{{ _("Überspringen – nur lesen und steuern wie bisher") }}</a></p>
-      <p class="faint small">{{ _("Du kannst den Admin-Key jederzeit später unter System → Panel hinterlegen oder wieder entfernen.") }}</p>
-      {% elif step == 'options' %}
-      <h2 class="card-h">{{ number }}. {{ _("Optionen") }}</h2>
-      <p class="why-box small"><strong>{{ _("Warum?") }}</strong> {{ _("Hier legst du fest, ob Hatchtower nur zuschauen oder auch steuern darf, und wie es Adressen und Uhrzeiten anzeigt. Alles ist später änderbar.") }}</p>
-      {{ cf.options_form(conn, '/setup?step=options') }}
-      {% elif step == 'legal' %}
-      <h2 class="card-h">{{ number }}. {{ _("Impressum und Datenschutzerklärung (optional)") }}</h2>
-      <p><span class="check-level level-optional">{{ _("Optional") }}</span></p>
-      <form method="post" action="/setup/legal" class="form">
+      {% elif step == 'friends' %}
+      <h2 class="card-h">{{ _("Für deine Freunde") }}</h2>
+      <form method="post" action="/setup/friends" class="form">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <p class="muted small">{{ _("Ist Hatchtower öffentlich im Internet erreichbar, brauchst du je nach Land und Nutzung ein Impressum und eine Datenschutzerklärung. Für den Betrieb nur im Heimnetz ist das meist nicht nötig.") }}</p>
-        <p class="muted small">{{ _("Hatchtower bietet dafür eigene Vorlagen an, die zu dem passen, was Hatchtower speichert. Du ergänzt danach nur Name, Anschrift und Kontakt. Die Seiten bleiben ausgeschaltet, bis du sie unter Community → Rechtliches einschaltest.") }}</p>
-        <label class="check"><input type="checkbox" name="page__impressum" value="1"> {{ _("Vorlage für ein Impressum anlegen") }}</label>
-        <label class="check"><input type="checkbox" name="page__datenschutz" value="1"> {{ _("Vorlage für eine Datenschutzerklärung anlegen") }}</label>
-        <label>{{ _("Sprache der Vorlagen") }}
-          <select name="sprache">
-            <option value="de" {% if lang == 'de' %}selected{% endif %}>Deutsch</option>
-            <option value="en" {% if lang == 'en' %}selected{% endif %}>English</option>
-          </select>
+        <label>{{ _("Unter welcher Adresse verbinden sich deine Freunde?") }}
+          <input name="public_host" value="{{ conn.public_host }}" placeholder="{{ _("z. B. play.example.de oder DynDNS-Name") }}" spellcheck="false">
+          <span class="faint small">{{ _("Zum Beispiel deine DynDNS-Adresse, ohne Port. Ohne Angabe zeigt Hatchtower die Adresse im Heimnetz.") }}</span>
         </label>
-        <div class="hint">{{ _("Keine Gewähr: Die Vorlagen sind keine Rechtsberatung, und es gibt keine Garantie, dass sie richtig, vollständig oder für deinen Fall ausreichend sind. Sie sollen dir nur ermöglichen, bei Bedarf eigene Angaben zu hinterlegen. Prüfe sie selbst oder lass sie prüfen.") }}</div>
-        <button class="btn btn-primary" type="submit">{{ _("Einrichtung abschließen") }}</button>
-        <p class="faint small">{{ _("Nichts angekreuzt? Dann wird nichts angelegt. Du kannst das später jederzeit unter Community → Rechtliches nachholen.") }}</p>
+        <fieldset class="mode-choice">
+          <legend>{{ _("Was sollen sie sehen?") }}</legend>
+          <label class="mode-option">
+            <input type="radio" name="default_view" value="simple" {% if conn.default_view == 'simple' %}checked{% endif %}>
+            <span><strong>{{ _("Einfach") }}</strong><span class="faint small">{{ _("Pro Server nur Status, Adresse, Passwort, Start und Stopp. Gut für Freunde, die einfach spielen wollen.") }}</span></span>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="default_view" value="full" {% if conn.default_view != 'simple' %}checked{% endif %}>
+            <span><strong>{{ _("Alles") }}</strong><span class="faint small">{{ _("Zusätzlich Auslastung, Diagramme, Konsolen-Archiv und Protokoll.") }}</span></span>
+          </label>
+          <p class="faint small">{{ _("Für dich als Owner bleibt „Alles“ eingestellt. Umschalten kann jeder in der Übersicht, die Vorgabe änderst du unter Community → Erscheinungsbild.") }}</p>
+        </fieldset>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{{ _("Speichern und abschließen") }}</button>
+          <a class="btn btn-ghost" href="/setup?step=done">{{ _("Überspringen") }}</a>
+        </div>
       </form>
       {% elif step == 'done' %}
       {% set report = final.report %}
-      {% if not report %}
-        <h2 class="card-h">{{ _("Noch nicht fertig") }}</h2>
-        <div class="alert">{{ _("Es ist noch keine Verbindung zu einem Panel gespeichert.") }} <a href="/setup?step=panel">{{ _("Jetzt verbinden") }}</a></div>
-      {% else %}
         <h2 class="card-h">{{ _("Noch nicht fertig") if report.errors else _("Fertig") }}</h2>
         {% if not report.errors %}
         <p class="flash">{% if final.servers == 1 %}{{ _("Hatchtower ist mit {panel} verbunden und zeigt 1 Server.", panel=conn.panel.name) }}{% elif final.servers %}{{ _("Hatchtower ist mit {panel} verbunden und zeigt {n} Server.", panel=conn.panel.name, n=final.servers) }}{% else %}{{ _("Hatchtower ist mit {panel} verbunden. Dort gibt es noch keinen Server.", panel=conn.panel.name) }}{% endif %}</p>
         {% endif %}
         {% if report.errors or report.warnings %}{{ ck.summary(report, saved=True) }}{{ ck.checks(report, levels, areas, show_ok=False) }}{% endif %}
-      {% endif %}
       <h3 class="check-area">{{ _("Wie geht es weiter?") }}</h3>
       <div class="next-actions">
         {% if final.servers %}
@@ -188,17 +199,14 @@
         {% endif %}
       </div>
       <ul class="next-steps small">
-        {% if report and not final.servers and not (settings.admin_key and final.mode == 'read-write') %}<li>{{ _("Sobald es im Panel einen Server gibt, erscheint er in Hatchtower von selbst.") }} <a href="/setup?step=admin">{{ _("Server direkt in Hatchtower anlegen: Admin-Key hinterlegen") }}</a></li>{% endif %}
-        {% if final.legal %}<li><a href="/admin/legal">{{ _("Impressum und Datenschutzerklärung ergänzen und einschalten") }}</a></li>{% endif %}
+        {% if not final.servers and not (settings.admin_key and final.mode == 'read-write') %}<li>{{ _("Sobald es im Panel einen Server gibt, erscheint er in Hatchtower von selbst.") }} <a href="/admin/connection#admin-key">{{ _("Server direkt in Hatchtower anlegen: Admin-Key hinterlegen") }}</a></li>{% endif %}
         <li><a href="/admin/network#adressen">{{ _("System → Allgemein:") }}</a> {{ _("eigene Domain und Reverse-Proxy, falls Hatchtower aus dem Internet erreichbar sein soll.") }}</li>
         <li><a href="/admin/connection">{{ _("System → Panel:") }}</a> {{ _("Verbindung später erneut prüfen, reparieren oder ein anderes Panel verbinden.") }}</li>
       </ul>
-      {% if report %}
       <details class="legend">
         <summary>{{ _("Was funktioniert") }}</summary>
         {{ ck.features(report, levels) }}
       </details>
-      {% endif %}
       <details class="legend">
         <summary>{{ _("Deine Einstellungen") }}</summary>
       <table class="change-table">
@@ -206,18 +214,16 @@
           <tr><th scope="row">{{ _("Panel") }}</th><td>{{ conn.panel.name }} · <span class="mono">{{ conn.panel_url or '–' }}</span></td></tr>
           <tr><th scope="row">{{ _("Modus") }}</th><td>{{ _("Lesen und steuern") if final.mode == 'read-write' else _("Nur lesen") }}</td></tr>
           <tr><th scope="row">{{ _("Server-Administration") }}</th><td>{{ _("eingeschaltet (Admin-Key mit Schreibrechten)") if settings.admin_key else _("aus (kein Admin-Key, optional)") }}</td></tr>
-          <tr><th scope="row">{{ _("Zeitzone") }}</th><td>{{ final.timezone }}</td></tr>
+          <tr><th scope="row">{{ _("Zeitzone") }}</th><td>{{ final.timezone }} · <a href="/admin/network#sprache-zeit">{{ _("ändern") }}</a></td></tr>
           <tr><th scope="row">{{ _("Öffentliche Adresse für Spieler") }}</th><td>{{ final.public_host or _("nicht gesetzt (optional)") }}</td></tr>
-          <tr><th scope="row">{{ _("Reverse-Proxy-IPs") }}</th><td>{{ final.trusted_proxies or _("keine") }}</td></tr>
           <tr><th scope="row">{{ _("Ansicht für Benutzer") }}</th><td>{{ _("Einfach") if final.default_view == 'simple' else _("Alles") }}</td></tr>
-          <tr><th scope="row">{{ _("Rechtliches") }}</th><td>{{ _("Vorlagen angelegt (noch ausgeschaltet)") if final.legal else _("keine Vorlagen (optional)") }}</td></tr>
         </tbody>
       </table>
       </details>
       {% endif %}
     {% endif %}
   </section>
-  {% if step not in ('owner', 'panel', 'done') and keys.index(step) > 0 %}
+  {% if step not in ('owner', 'done') and keys.index(step) > 0 and keys[keys.index(step) - 1] not in (locked or ()) %}
   <p class="setup-skip faint small"><a href="/setup?step={{ keys[keys.index(step) - 1] }}">{{ _("← zurück") }}</a></p>
   {% endif %}
 </div>

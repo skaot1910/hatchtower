@@ -24,6 +24,8 @@
     H.startAccountMenu();
     H.startThemeSwitch();
     H.startServerTabs();
+    H.startFolds();
+    H.startSubnav();
     H.startPresenceTab();
     H.checkDesktopMode();
     H.startViewToggle();

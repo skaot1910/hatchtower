@@ -20,10 +20,21 @@
 {% block title %}{{ _("Backups") }} · {{ brand.name }}{% endblock %}
 {% block content %}
 {% import "_backup_kinds.html" as bk %}
+{% import "_server_tabs.html" as st with context %}
 {% if from_server %}<a class="backlink" href="/servers/{{ from_server.identifier }}">← {{ from_server.name }}</a>{% endif %}
+{% if server_ctx %}{{ st.tabs(server_ctx, user, "backups") }}{% endif %}
+{% set here = "server=" ~ from_server.identifier ~ ("&from=server" if server_ctx else "") if from_server else "" %}
 <div class="page-head">
   <div><h1>{{ _("Backups") }}</h1><p class="muted">{{ _("Hatchtower liest die Dateien über {panel} und legt sie als ZIP ab – eine Datei pro Server und Lauf. Mehrere Backups laufen nacheinander.") }}</p></div>
-  {% if can_create and tab != "/admin/backups/new" %}<div class="head-tools"><a class="btn btn-primary" href="/admin/backups/new{% if from_server %}?server={{ from_server.identifier }}{% endif %}">{{ _("Neuer Job für {name}", name=from_server.name) if from_server else _("Neuer Job") }}</a></div>{% endif %}
+  <div class="head-tools">
+    {% if server_ctx and ("/admin/backups/stored", "Gespeicherte Backups") in own_tabs %}
+    <div class="view-toggle" role="group" aria-label="{{ _("Backups") }}">
+      <a href="/admin/backups/stored?{{ here }}"{% if tab == "/admin/backups/stored" %} class="is-current" aria-current="page"{% endif %}>{{ _("Gespeichert") }}</a>
+      <a href="/admin/backups?j{{ here }}"{% if tab == "/admin/backups" %} class="is-current" aria-current="page"{% endif %}>{{ _("Jobs") }}</a>
+    </div>
+    {% endif %}
+    {% if can_create and tab != "/admin/backups/new" %}<a class="btn btn-primary" href="/admin/backups/new{% if here %}?{{ here }}{% endif %}">{{ _("Neuer Job für {name}", name=from_server.name) if from_server and not server_ctx else _("Neuer Job") }}</a>{% endif %}
+  </div>
 </div>
 {% if tab == "/admin/backups" %}
 <details class="legend backup-help">
@@ -156,15 +167,17 @@
     <label class="sr-only" for="f-jq">{{ _("Name") }}</label>
     <input type="search" id="f-jq" name="jq" value="{{ job_filter.q }}" maxlength="80" placeholder="{{ _("Name enthält …") }}">
     {% if job_servers %}
+    {% if server_ctx %}<input type="hidden" name="jserver" value="{{ server_ctx.identifier }}"><input type="hidden" name="from" value="server">{% else %}
     <label class="sr-only" for="f-jserver">{{ _("Server") }}</label>
     <select id="f-jserver" name="jserver"><option value="">{{ _("Alle Server") }}</option>{% for ident, name in job_servers %}<option value="{{ ident }}" {% if ident == job_filter.server %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    {% endif %}
     {% endif %}
     {% if job_targets|length > 1 %}
     <label class="sr-only" for="f-jtarget">{{ _("Ziel") }}</label>
     <select id="f-jtarget" name="jtarget"><option value="">{{ _("Alle Ziele") }}</option>{% for key, label in job_targets %}<option value="{{ key }}" {% if key == job_filter.target %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     {% endif %}
     <button class="btn btn-sm" type="submit">{{ _("Filtern") }}</button>
-    {% if job_filter.active %}<a class="btn btn-ghost btn-sm" href="{{ jobs_reset }}">{{ _("Filter zurücksetzen") }}</a>{% endif %}
+    {% if ((job_filter.target or job_filter.q) if server_ctx else job_filter.active) %}<a class="btn btn-ghost btn-sm" href="{{ jobs_reset }}{% if server_ctx %}?j{{ here }}{% endif %}">{{ _("Filter zurücksetzen") }}</a>{% endif %}
     <span class="faint small list-count">{{ _("{n} von {total}", n=jobs|length, total=jobs_total) }}</span>
   </form>
   {% endif %}
@@ -267,17 +280,19 @@
 
 <section class="card" id="gespeichert">
   <h2 class="card-h">{{ _("Von Hatchtower erstellt") }} <span class="badge">{{ _("gespeichert auf deinem Backup-Ziel") }}</span></h2>
-  <p class="faint small">{{ _("Diese Backups legt Hatchtower mit seinen Backup-Jobs an und speichert sie auf dem Backup-Ziel (Laufwerk oder Netzlaufwerk). Jedes ist ein fester Stand von einem bestimmten Zeitpunkt – deshalb lassen sie sich herunterladen und auf den Server zurückspielen.") }}{% if ("/admin/backups/downloads", "Downloads") in page_tabs %} {{ _("Den Stand von jetzt holst du dagegen unter „Downloads“ direkt vom Server.") }}{% endif %}</p>
+  <p class="faint small">{{ _("Diese Backups legt Hatchtower mit seinen Backup-Jobs an und speichert sie auf dem Backup-Ziel (Laufwerk oder Netzlaufwerk). Jedes ist ein fester Stand von einem bestimmten Zeitpunkt – deshalb lassen sie sich herunterladen und auf den Server zurückspielen.") }}{% if ("/admin/backups/downloads", "Downloads") in own_tabs %} {{ _("Den Stand von jetzt holst du dagegen unter „Downloads“ direkt vom Server.") }}{% endif %}</p>
   {% if runs_total %}
   <form method="get" action="/admin/backups/stored" class="filters list-filter">
+    {% if server_ctx %}<input type="hidden" name="server" value="{{ server_ctx.identifier }}"><input type="hidden" name="from" value="server">{% else %}
     <label class="sr-only" for="f-server">{{ _("Server") }}</label>
     <select id="f-server" name="server"><option value="">{{ _("Alle Server") }}</option>{% for ident, name in run_servers %}<option value="{{ ident }}" {% if ident == run_filter.server %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    {% endif %}
     <label class="sr-only" for="f-job">{{ _("Job") }}</label>
     <select id="f-job" name="job"><option value="">{{ _("Alle Jobs") }}</option>{% for name in run_jobs %}<option value="{{ name }}" {% if name == run_filter.job %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
     <label class="sr-only" for="f-status">{{ _("Ergebnis") }}</label>
     <select id="f-status" name="status"><option value="">{{ _("Alle Ergebnisse") }}</option>{% for key, label in status_options %}<option value="{{ key }}" {% if key == run_filter.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <button class="btn btn-sm" type="submit">{{ _("Filtern") }}</button>
-    {% if run_filter.active %}<a class="btn btn-ghost btn-sm" href="{{ runs_reset }}">{{ _("Filter zurücksetzen") }}</a>{% endif %}
+    {% if ((run_filter.job or run_filter.status) if server_ctx else run_filter.active) %}<a class="btn btn-ghost btn-sm" href="{{ runs_reset }}{% if server_ctx %}?{{ here }}{% endif %}">{{ _("Filter zurücksetzen") }}</a>{% endif %}
     <span class="faint small list-count">{{ _("{n} von {total}", n=runs_count, total=runs_total) }}</span>
   </form>
   {% endif %}
@@ -372,7 +387,7 @@
 {% if can_direct or fetchable %}
 <section class="card" id="direkt">
   <h2 class="card-h">{{ _("Direkt herunterladen") }}</h2>
-  <p class="faint small">{{ _("Ein Direktdownload holt den Stand von jetzt direkt vom laufenden Server und lädt ihn als ZIP auf dein Gerät. Gespeichert wird dabei nichts – willst du später darauf zurückgreifen, heb die Datei selbst auf.") }}{% if ("/admin/backups/stored", "Gespeicherte Backups") in page_tabs %} {{ _("Ältere Stände, die Hatchtower aufbewahrt, findest du unter „Gespeicherte Backups“.") }}{% endif %}</p>
+  <p class="faint small">{{ _("Ein Direktdownload holt den Stand von jetzt direkt vom laufenden Server und lädt ihn als ZIP auf dein Gerät. Gespeichert wird dabei nichts – willst du später darauf zurückgreifen, heb die Datei selbst auf.") }}{% if ("/admin/backups/stored", "Gespeicherte Backups") in own_tabs %} {{ _("Ältere Stände, die Hatchtower aufbewahrt, findest du unter „Gespeicherte Backups“.") }}{% endif %}</p>
   {% if fetchable %}
   <div class="table-card">
   <table class="table stack-table">

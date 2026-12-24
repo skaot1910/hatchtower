@@ -48,25 +48,30 @@
   <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="topbar-menu" aria-label="{{ _("Menü öffnen") }}"><span></span><span></span><span></span></button>
   </div>
   <div class="sidebar-menu" id="topbar-menu">
-  {% if settings.read_only %}<div class="badges">
+  {% if settings.read_only and settings.configured %}<div class="badges">
     {% if nav_user.is_owner %}<a class="badge badge-ro" href="/admin/connection#modus" title="{{ _("Schreibzugriffe auf {panel} sind gesperrt") }}">{{ _("Nur lesen") }}</a>
     {% else %}<span class="badge badge-ro" title="{{ _("Schreibzugriffe auf {panel} sind gesperrt") }}">{{ _("Nur lesen") }}</span>{% endif %}
   </div>{% endif %}
   {% macro nav_link(href, label, on) %}<a href="{{ href }}"{% if on %} class="active" aria-current="page"{% endif %}>{{ label }}{% if caller %}{{ caller() }}{% endif %}</a>{% endmacro %}
   {% set here_path = request.url.path %}
   <nav class="nav" aria-label="{{ _("Navigation") }}">
-    {{ nav_link("/", _("Navigation|Server"), here_path == "/" or here_path.startswith(("/servers/", "/admin/servers", "/admin/eggs"))) }}
+    {% if nav_user.is_owner and not settings.configured %}
+    {# nothing to see yet: every page would be empty #}
+    {{ nav_link("/setup", _("Einrichtung"), here_path == "/setup") }}
+    {% else %}
+    {{ nav_link("/", _("Navigation|Server"), here_path == "/" or here_path.startswith(("/servers/", "/admin/servers", "/admin/eggs")) or server_ctx) }}
     {% if nav_user.can_automate %}
-    {{ nav_link("/admin/automation", _("Zeitpläne"), here_path.startswith("/admin/automation")) }}
+    {{ nav_link("/admin/automation", _("Zeitpläne"), here_path.startswith("/admin/automation") and not server_ctx) }}
     {% endif %}
     {% if nav_user.can_backup %}
-    {{ nav_link("/admin/backups/stored" if nav_user.can_any("backups.list") else "/admin/backups", _("Backups"), here_path.startswith("/admin/backups")) }}
+    {{ nav_link("/admin/backups/stored" if nav_user.can_any("backups.list") else "/admin/backups", _("Backups"), here_path.startswith("/admin/backups") and not server_ctx) }}
     {% endif %}
     {% if nav_user.is_owner %}
     <span class="nav-label">{{ _("Verwaltung") }}</span>
     {{ nav_link("/admin/users", _("Benutzer"), nav_section == "users") }}
     {{ nav_link("/admin/appearance", _("Community"), nav_section == "appearance") }}
     {% call nav_link("/admin/updates" if update_available else "/admin/system", _("System"), nav_section == "system") %}{% if update_available %} <span class="nav-dot" title="{{ _("Neue Version verfügbar") }}"></span>{% endif %}{% endcall %}
+    {% endif %}
     {% endif %}
   </nav>
   <div class="account">

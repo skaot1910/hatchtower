@@ -924,15 +924,13 @@ a.file-link:hover { color: var(--accent-text); }
 .setup-head { display: flex; gap: 16px; align-items: center; }
 .setup-head h1 { font-size: 24px; }
 .setup-head p { margin: 2px 0 0; }
-.setup-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; counter-reset: step; }
-.setup-steps li {
-  counter-increment: step; flex: 1 1 110px; padding: 8px 12px; border-radius: var(--radius-sm);
-  background: var(--card); border: 1px solid var(--line); color: var(--faint); font-size: 13.5px; font-weight: 600;
-}
-.setup-steps li::before { content: counter(step) ". "; }
+.setup-progress p { margin: 0 0 8px; color: var(--muted); }
+.setup-progress p strong { color: var(--strong); }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.setup-steps li { border-top: 4px solid var(--line-2); padding-top: 6px; font-size: 12.5px; color: var(--muted); }
 .setup-steps li a { color: inherit; }
-.setup-steps li.is-done { color: var(--green-fg); border-color: var(--green-line); background: var(--green-bg); }
-.setup-steps li.is-active { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-bg); }
+.setup-steps li.is-done { border-color: var(--green); }
+.setup-steps li.is-active { border-color: var(--accent); color: var(--strong); font-weight: 600; }
 .setup-card { margin: 0; }
 .setup-skip { margin: 0; }
 .howto { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 16px; font-size: 14px; }
@@ -954,7 +952,7 @@ a.file-link:hover { color: var(--accent-text); }
 .panel-choice { margin-bottom: 4px; }
 @media (max-width: 720px), (pointer: coarse) and (max-height: 540px) {
   .node-row { grid-template-columns: minmax(0, 1fr); }
-  .setup-steps li { flex: 1 1 40%; font-size: 14px; }
+  .setup-steps li > * { display: none; }   /* just the bar, the line above says which step it is */
 }
 /* Hatchtower-Symbol und Markenzeile */
 .hatch-mark { width: 32px; height: 32px; flex: none; display: block; }
@@ -1322,6 +1320,7 @@ a.file-link:hover { color: var(--accent-text); }
 
 /* Benutzerliste: Abschnitte Owner/Benutzer/Deaktiviert, Zähler und Suche */
 .head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.head-actions .power { display: flex; flex-direction: row; }
 .user-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .user-counts { display: flex; gap: 6px; flex-wrap: wrap; }
 .user-tools input { padding: 6px 10px; font-size: 13px; min-width: 220px; }
@@ -1699,7 +1698,7 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
 @media (min-width: 1280px) {
   .grid.list-view > .list-head, .list-view .server-card:not(.simple-card) {
     display: grid; align-items: center; gap: 0 16px;
-    grid-template-columns: minmax(190px, 2fr) 190px minmax(230px, 2fr) 80px 124px;
+    grid-template-columns: minmax(190px, 2fr) 190px minmax(214px, 2fr) 80px 146px;
   }
   .grid.list-view > .list-head { padding: 9px 18px; background: var(--subtle); border-bottom: 1px solid var(--line-2);
     font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
@@ -1739,7 +1738,7 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
 }
 @media (min-width: 1440px) {
   .grid.list-view > .list-head, .list-view .server-card:not(.simple-card) {
-    gap: 0 18px; grid-template-columns: minmax(230px, 2.2fr) 200px minmax(270px, 2fr) 80px 124px;
+    gap: 0 18px; grid-template-columns: minmax(230px, 2.2fr) 200px minmax(270px, 2fr) 80px 148px;
   }
   .grid.list-view > .list-head, .list-view .server-card:not(.simple-card) { padding-left: 20px; padding-right: 20px; }
   .list-view .server-card:not(.simple-card) .logo { display: inline-grid; width: 36px; height: 36px; border-radius: 9px; font-size: 13px; }
@@ -1870,6 +1869,15 @@ body.has-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gri
 .input-row { display: flex; gap: 8px; align-items: center; }
 .input-row input { flex: 1; min-width: 0; }
 .eula-check { margin-top: 12px; align-items: flex-start; }
+.group-title { margin: 26px 0 4px; font-size: 18px; }
+.group-note { margin: 0 0 12px; }
+.section-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.fold-card > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fold-card > summary::-webkit-details-marker { display: none; }
+.fold-card > summary::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); margin-right: 4px; }
+.fold-card[open] > summary::after { transform: rotate(-135deg); }
+.fold-card > summary .card-h { flex: 1; margin: 0; padding: 0; border: 0; }
+.fold-card[open] > summary { margin: 0 calc(-1 * var(--card-pad-x)) 16px; padding: 0 var(--card-pad-x) 14px; border-bottom: 1px solid var(--line); }
 details.advanced > summary, details.presence-details > summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
 details.advanced[open] > summary, details.presence-details[open] > summary { margin-bottom: 10px; }
 details.presence-details { margin: 8px 0 14px; }
@@ -1890,8 +1898,6 @@ details.presence-details { margin: 8px 0 14px; }
 .first-steps-list li span { display: inline-block; width: 1.2em; color: var(--muted); }
 .first-steps-list li.is-done { color: var(--muted); }
 .first-steps-list li.is-done span { color: var(--green); }
-.setup-question { border: 1px solid var(--line-2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.setup-question p { margin: 0; flex-basis: 100%; }
 details.glossary { display: inline-block; position: relative; vertical-align: middle; font-weight: 400; }
 details.glossary > summary { list-style: none; cursor: pointer; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--muted); font-size: 11.5px; font-weight: 700; display: inline-grid; place-items: center; line-height: 1; }
 details.glossary > summary::-webkit-details-marker { display: none; }

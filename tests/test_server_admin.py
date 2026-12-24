@@ -26,7 +26,7 @@ def message(response) -> str:
 def test_ohne_admin_key_gesperrt_mit_hinweis(world, monkeypatch):
     monkeypatch.setattr(main.settings, "admin_key", "")
     owner = world.ids["olga"]
-    page = world.client(owner).get("/servers/srv-a/admin")
+    page = world.client(owner).get("/servers/srv-a/settings")
     assert page.status_code == 200
     assert "Admin-Key hinterlegen" in page.text and "/admin/connection#admin-key" in page.text
     for path in ("/admin/servers/new", "/admin/ports"):
@@ -39,15 +39,26 @@ def test_ohne_admin_key_gesperrt_mit_hinweis(world, monkeypatch):
 def test_benutzer_sieht_hinweis_ohne_owner_link(world, monkeypatch):
     monkeypatch.setattr(main.settings, "admin_key", "")
     uid = world.user("admin-light", grants={"srv-a": ALL_ADMIN})
-    text = world.client(uid).get("/servers/srv-a/admin").text
+    text = world.client(uid).get("/servers/srv-a/settings").text
     assert "Ein Owner kann ihn unter System → Panel hinterlegen." in text
     assert "/admin/connection#admin-key" not in text
 
 
 def test_link_zu_panel_einstellungen_nur_mit_recht(world):
-    assert "/servers/srv-a/admin" not in world.client(world.ids["victim"]).get("/servers/srv-a").text
+    assert "/servers/srv-a/settings" not in world.client(world.ids["victim"]).get("/servers/srv-a").text
     uid = world.user("schauer", grants={"srv-a": {"server.view", "admin.view"}})
-    assert "/servers/srv-a/admin" in world.client(uid).get("/servers/srv-a").text
+    c = world.client(uid)
+    assert "/servers/srv-a/settings" in c.get("/servers/srv-a").text
+    page = c.get("/servers/srv-a/settings").text
+    assert 'id="ressourcen"' in page and 'id="anzeige"' not in page          # no right "server.manage"
+    r = c.get("/servers/srv-a/admin?egg=5")                                   # former address
+    assert r.status_code == 303 and r.headers["location"] == "/servers/srv-a/settings?egg=5"
+
+
+def test_einstellungen_ohne_panelrecht_fragen_das_panel_nicht(world):
+    uid = world.user("pfleger", grants={"srv-a": {"server.view", "server.manage"}})
+    page = world.client(uid).get("/servers/srv-a/settings").text
+    assert 'id="anzeige"' in page and 'id="ressourcen"' not in page and world.ptero.calls == []
 
 
 def test_nur_owner_aendern_besitzer_egg_und_eigenes_image(world):
@@ -111,7 +122,7 @@ def test_read_only_sperrt_owner_aktionen(world):
                        ("/admin/servers/new", {"node": "1", "egg": "5", "name": "X"})):
         assert post(world, owner, path, data).status_code == 403, path
     assert world.ptero.writes == []
-    page = world.client(owner).get("/servers/srv-a/admin")
+    page = world.client(owner).get("/servers/srv-a/settings")
     assert page.status_code == 200 and "Modus „Nur lesen“" in page.text
 
 
@@ -206,13 +217,8 @@ def test_application_key_als_admin_key(world, monkeypatch):
     assert "gespeichert" in message(r) and main.settings.admin_key == main.settings.app_key
 
 
-def test_assistent_fragt_nach_server_anlegen(world):
-    page = world.client(world.ids["olga"]).get("/setup?step=admin").text
-    assert "Möchtest du mit Hatchtower auch neue Gameserver anlegen?" in page
-
-
 def test_admin_key_pruefung_auch_im_modus_nur_lesen(world, monkeypatch):
-    """In the setup wizard the admin key comes before the mode: its check (requests that change nothing) must run."""
+    """The check sends only requests that change nothing, so it also runs while Hatchtower is read-only."""
     world.read_only(True)
     monkeypatch.setattr(main.settings, "admin_key", "")
     monkeypatch.setattr(main, "make_client", lambda settings: FakePtero(settings))

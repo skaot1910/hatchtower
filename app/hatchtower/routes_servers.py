@@ -52,6 +52,7 @@ async def dashboard(request: Request, als: int | None = None):
     return render(request, "dashboard.html", servers=servers, preview=preview, preview_id=als,
                   simple_view=simple_view(view_user), nav_user=view_user, many_servers=MANY_SERVERS,
                   first_steps=first_steps(servers) if user.is_owner and not preview else None,
+                  setup_open=user.is_owner and not preview and setup.is_open(),
                   new_servers=pending_reviews() if user.is_owner and not preview else [],
                   new_users=pending_users() if user.is_owner and not preview else [],
                   fmt_down_since=fmt_dt(down, settings.timezone) if down else None)
@@ -70,6 +71,7 @@ def first_steps(servers: list) -> list[dict] | None:
         # a direct download stores nothing: only jobs with a target count as a backup
         jobs = con.execute("SELECT COUNT(*) FROM backup_jobs WHERE target_id IS NOT NULL").fetchone()[0]
         targets = con.execute("SELECT COUNT(*) FROM backup_targets").fetchone()[0]
+    from . import legal
     steps = [
         {"done": True, "text": i18n.t("Mit {panel} verbunden"), "href": "/admin/connection"},
         {"done": not settings.read_only, "text": i18n.t("Starten und Stoppen erlauben: Modus „Lesen und steuern“"),
@@ -83,6 +85,11 @@ def first_steps(servers: list) -> list[dict] | None:
         {"done": jobs > 0, "text": i18n.t("Backups einrichten"),
          "href": "/admin/backups/new" if targets else "/admin/backups/targets"},
         {"done": users > 1, "text": i18n.t("Freunde einladen"), "href": "/admin/users/new"},
+        {"done": bool(settings.trusted_proxies), "optional": True,
+         "text": i18n.t("Aus dem Internet erreichbar machen: Domain und Reverse-Proxy (optional)"),
+         "href": "/admin/network#domain"},
+        {"done": any(legal.enabled(p) for p in legal.PAGES), "optional": True,
+         "text": i18n.t("Impressum und Datenschutzerklärung (optional, wenn Hatchtower öffentlich ist)"), "href": "/admin/legal"},
     ]
     return None if all(s["done"] or s.get("optional") for s in steps) else steps
 
@@ -306,7 +313,7 @@ async def api_power(request: Request, ident: str):
         return JSONResponse({"error": i18n.t("Der Server wird noch installiert. Starten geht, sobald die Installation fertig ist.")},
                             status_code=409)
     if server.get("install_state") == "failed":
-        return JSONResponse({"error": i18n.t("Die Installation ist fehlgeschlagen. Installiere den Server unter Panel-Einstellungen neu.")},
+        return JSONResponse({"error": i18n.t("Die Installation ist fehlgeschlagen. Installiere den Server unter Einstellungen neu.")},
                             status_code=409)
     now = asyncio.get_running_loop().time()
     if now - _power_last.get(ident, -1e9) < POWER_COOLDOWN:
@@ -378,10 +385,15 @@ async def api_command(request: Request, ident: str):
 # -- Serverangaben im Manager (verändert Pterodactyl nicht) -----------------
 
 @app.get("/servers/{ident}/settings", response_class=HTMLResponse)
-async def server_settings(request: Request, ident: str):
+async def server_settings(request: Request, ident: str, egg: str = ""):
+    """All settings of a server: what only Hatchtower stores (right "server.manage") and what is changed in the
+    panel (right "admin.view"). One of the two rights is enough for the page, it shows only the matching part."""
+    from . import routes_admin  # imported here: it imports from this module's main
     user = current_user(request)
     server = get_server_or_deny(request, user, ident)
-    require(request, user, ident, "server.manage")
+    panel_part = user.can(ident, "admin.view")
+    if not panel_part:
+        require(request, user, ident, "server.manage")
     with db.connect() as con:
         meta = con.execute("SELECT * FROM server_meta WHERE identifier = ?", (ident,)).fetchone()
     manual_password = vault.decrypt(meta["password_enc"]) if meta else None
@@ -391,7 +403,7 @@ async def server_settings(request: Request, ident: str):
                   manual_password=manual_password if can_see_password else None,
                   password_hidden=bool(manual_password) and not can_see_password,
                   public_host=db.get_setting("public_host"),
-                  error=None)
+                  **(await routes_admin.panel_settings(user, ident, egg) if panel_part else {"rights": None}))
 
 
 def upsert_meta(ident: str, user: UserContext, **fields) -> None:
@@ -414,7 +426,7 @@ async def server_settings_save(request: Request, ident: str, ingame_name: str = 
     port = None
     if query_port.strip():
         if not query_port.strip().isdigit() or not 1 <= int(query_port) <= 65535:
-            return fail(f"/servers/{ident}/settings", "Query-Port muss zwischen 1 und 65535 liegen")
+            return fail(f"/servers/{ident}/settings#anzeige", "Query-Port muss zwischen 1 und 65535 liegen")
         port = int(query_port)
     # Wer das Passwort nicht sieht, bekommt ein leeres Feld: leer heißt dann „unverändert“
     password_field = {}
@@ -439,7 +451,7 @@ async def server_settings_save(request: Request, ident: str, ingame_name: str = 
                          "password_removed": not password and password_field.get("password_enc", "") is None,
                          "public_address": public_address.strip() or None, "query_port": port,
                          "tags": extras.parse_tags(tags), "show_players": bool(show_players)})
-    return back(f"/servers/{ident}/settings", "Gespeichert")
+    return back(f"/servers/{ident}/settings#anzeige", "Gespeichert")
 
 
 @app.post("/servers/{ident}/logo")
@@ -452,13 +464,13 @@ async def server_logo(request: Request, ident: str, logo: UploadFile = File(...)
     try:
         filename = logos.store_logo(data, settings.logo_dir)
     except logos.LogoError as exc:
-        return fail(f"/servers/{ident}/settings", str(exc))
+        return fail(f"/servers/{ident}/settings#anzeige", str(exc))
     with db.connect() as con:
         old = con.execute("SELECT logo_file FROM server_meta WHERE identifier = ?", (ident,)).fetchone()
     upsert_meta(ident, user, logo_file=filename)
     logos.delete_logo(old["logo_file"] if old else None, settings.logo_dir)
     audit.record("server.logo.update", user_id=user.id, username=user.username, ip=ip_of(request), server=ident)
-    return back(f"/servers/{ident}/settings", "Logo gespeichert")
+    return back(f"/servers/{ident}/settings#anzeige", "Logo gespeichert")
 
 
 @app.post("/servers/{ident}/logo/delete")
@@ -473,7 +485,7 @@ async def server_logo_delete(request: Request, ident: str):
     logos.delete_logo(old["logo_file"] if old else None, settings.logo_dir)
     audit.record("server.logo.update", user_id=user.id, username=user.username, ip=ip_of(request), server=ident,
                  detail="entfernt")
-    return back(f"/servers/{ident}/settings", "Logo entfernt")
+    return back(f"/servers/{ident}/settings#anzeige", "Logo entfernt")
 
 
 @app.get("/logos/{filename}")

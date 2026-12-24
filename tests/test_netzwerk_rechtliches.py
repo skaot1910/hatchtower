@@ -1,32 +1,7 @@
-"""Einrichtung: optionale Vorlagen für Impressum/Datenschutz. Netzwerk: Prüfung, wohin die Domain zeigt."""
+"""System → Allgemein: Prüfung, wohin die Domain zeigt."""
 import asyncio
 
-from hatchtower import db, legal, setup
-
-
-def test_vorlagen_im_assistenten_bleiben_aus(world):
-    db.set_setting("legal_impressum_text", "", None)
-    db.set_setting("legal_impressum_enabled", "0", None)
-    owner = world.client(world.ids["olga"])
-    r = owner.post("/setup/legal", data={"csrf": owner.csrf, "page__impressum": "1", "sprache": "de"},
-                   follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].startswith("/setup?step=done")
-    assert legal.text("impressum") == legal.template("impressum", "de")
-    assert not legal.enabled("impressum")
-    assert legal.text("datenschutz") == ""
-
-
-def test_vorhandener_text_wird_nicht_ueberschrieben(world):
-    db.set_setting("legal_impressum_text", "Mein Impressum", None)
-    owner = world.client(world.ids["olga"])
-    owner.post("/setup/legal", data={"csrf": owner.csrf, "page__impressum": "1"}, follow_redirects=False)
-    assert legal.text("impressum") == "Mein Impressum"
-
-
-def test_nichts_gewaehlt_schliesst_ab(world):
-    owner = world.client(world.ids["olga"])
-    r = owner.post("/setup/legal", data={"csrf": owner.csrf}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].startswith("/setup?step=done")
+from hatchtower import legal, setup
 
 
 def test_dns_pruefung(monkeypatch):

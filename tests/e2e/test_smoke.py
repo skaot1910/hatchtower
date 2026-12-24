@@ -109,7 +109,7 @@ def test_simple_view_for_friend(browser, target):
                                   "/admin/backups/stored", "/admin/audit", "/admin/system", "/admin/updates",
                                   "/admin/appearance", "/admin/connection", "/account", "/notifications",
                                   "/admin/servers/new", "/admin/servers/new?expert=1", "/glossar",
-                                  "/setup?step=admin", "/admin/eggs"])
+                                  "/setup?step=friends", "/admin/eggs"])
 def test_admin_pages_render(owner, path):
     response = owner.goto(path)
     assert response.status == 200, f"{path}: HTTP {response.status}"
@@ -154,11 +154,25 @@ def test_server_tabs_lead_to_files_backups_and_schedules(owner, target):
     tabs = owner.locator(".server-tabs")
     tabs.locator("a[data-tab-link=konsole]").click()
     expect(owner.locator("#konsole")).to_be_visible()
-    for part in ("/files", f"/admin/automation?server={target.server}", f"/admin/backups/stored?server={target.server}"):
+    for part in ("/files", f"/admin/automation?server={target.server}&from=server",
+                 f"/admin/backups/stored?server={target.server}&from=server"):
         owner.goto(f"/servers/{target.server}")
         tabs.locator(f"a[href$='{part}']").click()
         owner.locator(f"a.backlink[href='/servers/{target.server}']").click()
         expect(owner.locator("#server-detail")).to_be_visible()
+    no_errors(owner)
+
+
+def test_settings_are_one_page_and_links_open_folded_sections(owner, target):
+    owner.goto(f"/servers/{target.server}/settings")
+    expect(owner.locator("input[name=ingame_name]")).to_be_visible()
+    if owner.locator("#ports").count() == 0:
+        pytest.skip("no admin key on this instance")
+    expect(owner.locator("#ports form")).to_be_hidden()
+    owner.locator(".section-links a[href='#ports']").click()
+    expect(owner.locator("#ports form")).to_be_visible()
+    owner.goto(f"/servers/{target.server}/admin#start")              # former address, used in older links
+    expect(owner.locator("#start form").first).to_be_visible()
     no_errors(owner)
 
 

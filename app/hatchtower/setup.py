@@ -83,6 +83,27 @@ def check_setup_token(given: str) -> bool:
     return hmac.compare_digest(hashlib.sha256(raw.encode()).hexdigest(), stored)
 
 
+# -- First setup: what it is for and whether it is finished ---------------------------
+
+GOALS = ("view", "control", "create")     # only look on, control servers, create new ones, too
+GOAL_KEY = "setup_goal"
+OPEN_KEY = "setup_open"                    # "1" from the first account until the last step, so it can be resumed
+
+
+def goal() -> str:
+    value = db.get_setting(GOAL_KEY)
+    return value if value in GOALS else ""
+
+
+def is_open() -> bool:
+    return db.get_setting(OPEN_KEY) == "1"
+
+
+def set_open(on: bool) -> None:
+    if is_open() != on:
+        db.set_setting(OPEN_KEY, "1" if on else "", None)
+
+
 def clear_setup_token() -> None:
     db.set_setting(TOKEN_KEY, "", None)
     db.set_setting(TOKEN_CREATED_KEY, "", None)
@@ -300,6 +321,7 @@ def draft_start(user_id: int, settings: Settings, vault) -> dict:
         "client_key": vault.encrypt(settings.client_key) if settings.client_key and not settings.panel.single_key else "",
         "node_overrides": dict(settings.node_overrides),
         "repair": settings.configured,          # gab es schon eine Verbindung? Dann nach dem Speichern zur Panel-Seite
+        "can_create": False,                   # checked: the application key may create servers, too
         "new_keys": set(), "report": None, "version": 0, "checked_version": -1,
         "touched": datetime.now(timezone.utc),
     }

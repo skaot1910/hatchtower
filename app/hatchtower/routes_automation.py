@@ -14,7 +14,8 @@ from fastapi.responses import HTMLResponse
 from . import (audit, automation, db, i18n, retention, setup)
 from .permissions import (UserContext)
 from .views import fmt_dt
-from .main import app, back, check_csrf, current_user, deny, fail, ip_of, render, server_names, settings
+from .main import (app, back, check_csrf, current_user, deny, fail, ip_of, render, server_context, server_names,
+                   settings)
 
 
 def require_automation(request: Request) -> tuple[UserContext, dict[str, str]]:
@@ -56,7 +57,9 @@ def automation_servers(names: dict) -> list:
 
 def render_automation(request: Request, tab: str, **context):
     page_tab = "/admin/automation" if tab in ("/admin/automation/new", "/admin/automation/edit") else tab
-    return render(request, "admin_automation.html", tab=tab, page_tabs=AUTOMATION_TABS, page_tab=page_tab,
+    server_ctx = server_context(request, current_user(request), (context.get("from_server") or {}).get("identifier", ""))
+    return render(request, "admin_automation.html", tab=tab, page_tab=page_tab,
+                  server_ctx=server_ctx, page_tabs=None if server_ctx else AUTOMATION_TABS,
                   page_tabs_label="Zeitpläne", tz_offset=setup.utc_offset_label(settings.timezone), **context)
 
 
@@ -83,8 +86,13 @@ async def admin_automation(request: Request):
              and (not flt["action"] or x["s"]["action"] == flt["action"])
              and (not flt["state"] or bool(x["s"]["enabled"]) == (flt["state"] == "on"))]
     picked = {"identifier": flt["server"], "name": names[flt["server"]]} if flt["server"] in names else None
+    crash = None
+    if picked:
+        with db.connect() as con:
+            row = con.execute("SELECT crash_restart FROM automation_settings WHERE identifier = ?", (flt["server"],)).fetchone()
+        crash = bool(row and row["crash_restart"])
     return render_automation(request, "/admin/automation", schedules=shown, schedules_total=len(sched_view),
-                             from_server=picked,
+                             from_server=picked, crash_restart=crash,
                              filter={**flt, "active": any(flt.values())},
                              filter_servers=sorted({(x["s"]["identifier"], x["server"]) for x in sched_view},
                                                    key=lambda kv: kv[1].casefold()),
@@ -92,14 +100,15 @@ async def admin_automation(request: Request):
                                                    key=lambda kv: kv[1].casefold()))
 
 
-def render_schedule_form(request: Request, user: UserContext, names: dict, values: dict, sched_id: int | None = None):
+def render_schedule_form(request: Request, user: UserContext, names: dict, values: dict, sched_id: int | None = None,
+                         from_server: dict | None = None):
     """Form for a new schedule or for editing one (values prefilled)."""
     servers = automation_servers(names)
     # Pro Server die Aktionen, die dieser Benutzer planen darf (blendet im Formular die übrigen aus)
     allowed_actions = {s["identifier"]: " ".join(a for a in automation.ACTIONS if user.schedule_allowed(s["identifier"], a))
                        for s in servers}
     return render_automation(request, "/admin/automation/new" if sched_id is None else "/admin/automation/edit",
-                             servers=servers, f=values, sched_id=sched_id,
+                             servers=servers, f=values, sched_id=sched_id, from_server=from_server,
                              weekdays=[i18n.t(d) for d in automation.WEEKDAYS],
                              actions={k: i18n.t(v) for k, v in automation.ACTIONS.items()},
                              allowed_actions=allowed_actions,
@@ -118,7 +127,8 @@ async def admin_automation_new(request: Request, server: str = ""):
     values = dict(SCHEDULE_DEFAULTS)
     if server in names:
         values |= {"identifier": server, "name": i18n.t("Nächtlicher Neustart")}
-    return render_schedule_form(request, user, names, values)
+    return render_schedule_form(request, user, names, values,
+                                from_server={"identifier": server, "name": names[server]} if server in names else None)
 
 
 @app.get("/admin/automation/schedules/{sched_id}/edit", response_class=HTMLResponse)

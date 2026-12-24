@@ -6,23 +6,22 @@
 {% macro page(key, href, label) %}<a href="{{ href }}"{% if active == key %} class="active" aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
 <nav class="subnav server-tabs"{% if not active %} id="server-tabs"{% endif %} aria-label="{{ _("Bereiche des Servers") }}">
   {{ section("uebersicht", _("Übersicht")) }}
-  {% if server.can_console %}{{ section("konsole", _("Konsole")) }}{% endif %}
-  {% if server.can_archive %}{{ section("log-archiv", _("Konsolen-Archiv")) }}{% endif %}
+  {% if server.can_console or server.can_archive %}{{ section("konsole" if server.can_console else "log-archiv", _("Konsole")) }}{% endif %}
   {% if server.can_files %}{{ page("files", base ~ "/files", _("Dateien")) }}{% endif %}
-  {% if user.can(server.identifier, "backups.view") %}{{ page("backups", ("/admin/backups/stored?server=" if user.can(server.identifier, "backups.list") else "/admin/backups?jserver=") ~ server.identifier, _("Backups")) }}{% endif %}
-  {% if user.can(server.identifier, "automation.manage") %}{{ page("schedules", "/admin/automation?server=" ~ server.identifier, _("Zeitpläne")) }}{% endif %}
+  {% if user.can(server.identifier, "backups.view") %}{{ page("backups", ("/admin/backups/stored?server=" if user.can(server.identifier, "backups.list") else "/admin/backups?jserver=") ~ server.identifier ~ "&from=server", _("Backups")) }}{% endif %}
+  {% if user.can(server.identifier, "automation.manage") %}{{ page("schedules", "/admin/automation?server=" ~ server.identifier ~ "&from=server", _("Zeitpläne")) }}{% endif %}
   {% if server.can_players %}{{ section("spieler", _("Spieler")) }}{% endif %}
   {% if server.can_log %}{{ section("protokoll", _("Protokoll")) }}{% endif %}
-  {% if server.can_manage or server.can_admin %}{{ page("settings", base ~ ("/settings" if server.can_manage else "/admin"), _("Einstellungen")) }}{% endif %}
+  {% if server.can_manage or server.can_admin %}{{ page("settings", base ~ "/settings", _("Einstellungen")) }}{% endif %}
 </nav>
 {% endmacro %}
 
-{# The two halves of the settings: what only Hatchtower stores, and what is changed in the panel #}
-{% macro settings_switch(server, current) %}
-{% if server.can_manage and server.can_admin %}
-<div class="view-toggle" role="group" aria-label="{{ _("Einstellungen") }}">
-  <a href="/servers/{{ server.identifier }}/settings"{% if current == "settings" %} class="is-current" aria-current="page"{% endif %}>{{ _("Verwalten") }}</a>
-  <a href="/servers/{{ server.identifier }}/admin"{% if current == "admin" %} class="is-current" aria-current="page"{% endif %}>{{ _("Panel-Einstellungen") }}</a>
+{# The console is there twice, live and as an archive: one tab, switched here #}
+{% macro console_switch(server, current) %}
+{% if server.can_console and server.can_archive %}
+<div class="view-toggle" role="group" aria-label="{{ _("Konsole") }}">
+  <a href="#konsole"{% if current == "live" %} class="is-current" aria-current="true"{% endif %}>{{ _("Live") }}</a>
+  <a href="#log-archiv"{% if current == "archive" %} class="is-current" aria-current="true"{% endif %}>{{ _("Archiv") }}</a>
 </div>
 {% endif %}
 {% endmacro %}

@@ -31,6 +31,16 @@
 
 {% include "_readonly.html" %}
 
+{% if setup_open %}
+<div class="new-server setup-open" role="note">
+  <div>
+    <strong>{{ _("Die Einrichtung ist noch nicht abgeschlossen") }}</strong>
+    <div class="small muted">{{ _("Es fehlen nur noch Adresse und Ansicht für deine Freunde.") }}</div>
+  </div>
+  <div class="new-server-actions"><a class="btn btn-primary btn-sm" href="/setup">{{ _("Einrichtung fortsetzen") }}</a></div>
+</div>
+{% endif %}
+
 {% for n in (new_servers if not simple_view else []) %}
 <div class="new-server" role="note">
   <div>
@@ -166,7 +176,7 @@
       <button type="button" class="chip chip-fav" data-fav="{{ s.identifier }}" aria-pressed="{{ 'true' if s.favorite else 'false' }}" title="{{ _("Als Favorit oben anheften") }}" aria-label="{{ _("Als Favorit oben anheften") }}">{{ ic.icon("star") }}</button>
       {% endif %}
       <a class="chip chip-details" href="/servers/{{ s.identifier }}">{{ _("Details") }}</a>
-      {% if s.can_manage %}<a class="chip chip-ghost" href="/servers/{{ s.identifier }}/settings">{{ _("Verwalten") }}</a>{% endif %}
+      {% if s.can_manage or s.can_admin %}<a class="chip chip-ghost" href="/servers/{{ s.identifier }}/settings">{{ _("Einstellungen") }}</a>{% endif %}
     </div>
   </article>
   {% endfor %}

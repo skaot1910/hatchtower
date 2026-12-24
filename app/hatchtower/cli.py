@@ -143,7 +143,10 @@ def main() -> None:
         print(t("Konfigurationsfehler: {grund}", grund=exc))
         sys.exit(2)
     db.init(settings.db_path)
-    i18n.use_default()
+    if setup.users_exist():
+        i18n.use_default()
+    else:
+        i18n.set_language("en")                # like the installer and the first page of the setup
     if args.command == "setup-token":
         sys.exit(setup_token())
     if args.command == "create-owner":

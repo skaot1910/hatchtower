@@ -284,6 +284,16 @@
       }
       form.querySelectorAll("[data-panel-choice]").forEach(function (r) { r.addEventListener("change", update); });
       update();
+      // "Open this page in the panel": appears as soon as the address is typed in
+      var url = form.querySelector("[name=panel_url]");
+      function links() {
+        var base = url.value.trim().replace(/^(https?:\/\/[^\/]+).*$/, "$1");
+        form.querySelectorAll("[data-panel-path]").forEach(function (a) {
+          a.hidden = !/^https?:\/\/[^\/\s]+$/.test(base);
+          if (!a.hidden) a.href = base + a.dataset.panelPath;
+        });
+      }
+      if (url) { url.addEventListener("input", links); links(); }
     });
   }
 

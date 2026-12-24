@@ -3,89 +3,55 @@
 Newest entries first. The "## <version>" sections are used automatically as the description of the GitHub release
 when publishing (`tools/release.sh`).
 
-## 0.44.2-pre.3 – 2026-12-24
+## 0.44.2 – 2026-12-24
 
-Second part of the usability review: a shorter menu, plain words, an easier first setup.
+Easier to use from the first setup to everyday work. Includes everything from 0.44.2-pre.1 to 0.44.2-pre.3; no database
+migration.
+
+**First setup** – seven steps instead of nine
+- The first question is what you want to do: only look on, control servers, or create new ones, too. It sets the mode
+  and which permissions the API key needs; for creating servers one key is enough, a separate admin key is not needed
+- The panel address may be entered without http(s):// or with a path. The instructions come right after it, shorter and
+  with links straight to the matching page of your panel
+- You can stop and go on later: the overview offers "Continue setup" and leads to the open step
+- Language and time zone come from your browser. When entries expire, only the keys have to be entered again
+- The last step says what to do next; an empty panel is no longer reported as a problem
+- Domain, reverse proxy and legal pages moved to "First steps" on the overview
 
 **Menu**
-- "Servers" is there only once: the overview is the list of all servers, "Create server" is a button on it. Old links to
-  the former list lead there
-- "Automations" is now called "Schedules". New schedule and new backup job are buttons at the top instead of tabs
-- Backups open with the stored backups, followed by jobs, downloads and targets. The latest restores are listed below the
-  stored backups. Without a backup target the page says what to set up first
-- "Network" is now "General" and also has language and time zone. The audit log moved to System, the ports of the nodes
-  to System → Panel, the email rule for users to System → Email
-
-**Overview**
-- The simple view shows the game of each server again, on the phone too
-- Search (name, game, tag), sorting, filters and "Select all" appear from 7 servers on
-- "Monitoring active" is gone; the line only shows up when something is wrong
-
-**Setup**
-- The panel address may be entered without http(s):// or with a path: 192.168.1.10/admin becomes http://192.168.1.10
-- The time zone comes from your browser (Proxmox containers now take over the one of the host), and the language of the
-  wizard becomes that of your account and the default
-- When the entries expire, panel and address are kept and only the keys have to be entered again
-- A panel without servers is no longer reported as a problem
-- The last step says what to do next instead of listing every check
-
-**Also**
-- Invitations open in the language of the person who sent them, unless another one was chosen in that browser
-- One word for one thing: "Read only" mode, start/stop/restart, "Hatchtower" instead of "the manager", "direct download
-  from the server" instead of "from the live system"
-
-## 0.44.2-pre.2 – 2026-12-24
-
-First part of a usability review: messages, defaults and phone/tablet layout.
-
-**Messages**
-- Something that did not work is now shown in red. Until now nearly every refused form came back with the same green bar
-  as "saved"
-- After an error the form still has what you entered (passwords, keys and files have to be entered again)
-- Unknown addresses show a normal page instead of raw JSON; owners read that a server is gone instead of "No access"
-- After signing in you land on the page you wanted, e.g. from a link in an email
-- "Pterodactyl cannot be reached" instead of "not reachable: ConnectError" (the log keeps the technical name)
+- Servers, Schedules (formerly Automations) and Backups, below that Users, Community and System. "Create server" is a
+  button on the overview, "New schedule" and "New job" are buttons on their pages
+- Backups open with the stored backups. "Network" is now "General" with language and time zone; the audit log and the
+  ports of the nodes moved to System. Old links still work
 
 **Server page**
-- Files, backups, schedules and settings are tabs next to the console. Backups and schedules open for this server, and
-  "new" there has it filled in already
-- "Manage" and "Panel settings" are the two halves of the settings tab; start, stop and restart are there, too, because
-  RAM and ports only apply after a restart
-- Address and password have a copy button that confirms and works with the keyboard
-- A new server: the page updates itself once the installation is done, "How to connect" stays until you tick it off and
-  is no longer shown after a failed installation
+- All settings on one page: display, name, resources, ports, startup parameters, reinstall and delete, each with its
+  permission as before
+- Files, backups, schedules and settings are tabs; backups and schedules show only this server and keep its tabs
+- The console archive is a switch in the console tab. Address and password have a copy button
+- A new server: the page updates itself once the installation is done, "How to connect" stays until you tick it off
 
-**Defaults**
-- New backup job: with a backup target it is selected, runs every night at 4 and keeps the last 7 – before, the form
-  suggested a direct download, which stores nothing
-- Setup: "Read and control" is recommended. Opening the options step again shows what is stored instead of overwriting
-  the mode and the view with suggestions
-- Invitations: a permission group without a server (or the other way round) is refused instead of silently inviting
-  someone who sees nothing; a copy button for the link
-- "First steps": the mode and the optional admin key are separate, backups only count with a target
+**Overview**
+- The simple view shows the game of each server again
+- Search, sorting, filters and "Select all" appear from 7 servers on; "Monitoring active" only shows up when something
+  is wrong
 
-**Read-only mode** is explained on the overview and the server page, with a link to the setting
-
-**Phones and tablets**
-- The buttons at the end of the schedule and backup lists no longer lie outside the card on tablets
-- Checkboxes keep their size next to long texts (the one for the EULA was 8 px wide)
-- Restore, backup jobs, permission groups and the "?" explanations fit the screen
-
-**Other**
-- "Preview as …" shows that user's view, menu and buttons (without function)
-- Permissions: a warning when leaving with unsaved changes, and the save button stays in sight
-- Stored backups: "empty" if nothing of what the job looks for was on the server; such a backup is not offered for
-  restoring
-- Status page: "30 days" instead of "days"; audit log results are translated; RAM and disk also in GB
-
-## 0.44.2-pre.1 – 2026-12-23
+**Messages and defaults**
+- Something that did not work is shown in red, and the form keeps what you entered (except passwords, keys and files)
+- "Read only" mode is explained where it applies. Plain words throughout: start/stop/restart, "Hatchtower" instead of
+  "the manager"
+- New backup job: with a backup target it runs every night at 4 and keeps the last 7
+- Invitations: a permission group without a server is refused, the link has a copy button and opens in the language of
+  the person who sent it
+- After signing in you land on the page you wanted; unknown addresses show a normal page
 
 **Fixed**
-- Overview: a server that is being installed no longer breaks the list – the coloured strip is on the left like
-  everywhere else, the checkbox stays (disabled) and the columns line up. In the simple view this also goes for running
-  next to stopped servers
-- Start button and checkbox appear on their own once the installation is done, without reloading the page
-- Status filter: "installing" and "Installation failed" can be selected
+- Phones and tablets: buttons outside the card, shrunken checkboxes, pages wider than the screen
+- Servers that are being installed line up in the overview, and the start button appears without reloading
+- "Preview as …" shows that user's view, menu and buttons
+- Stored backups: "empty" if nothing of what the job looks for was on the server; such a backup is not offered for
+  restoring
+- New Proxmox containers take over the time zone of the host
 
 ## 0.44.1 – 2026-12-23
 

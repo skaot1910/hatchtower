@@ -1643,18 +1643,18 @@ async def setup_import(request: Request, token: str = Form(""), file: UploadFile
         return RedirectResponse("/login", status_code=303)
     ip = ip_of(request)
     if not prelogin_ok(request, prelogin):
-        return owner_step(request, "Das Formular ist abgelaufen. Versuch es noch einmal.", "")
+        return owner_step(request, "Das Formular ist abgelaufen. Versuch es noch einmal.", "", token, True)
     if throttle.ip_blocked(ip):
-        return owner_step(request, "Zu viele Versuche. Warte ein paar Minuten.", "")
+        return owner_step(request, "Zu viele Versuche. Warte ein paar Minuten.", "", token, True)
     if not setup.check_setup_token(token):
         throttle.record_failure(ip)
         return owner_step(request, "Der Einrichtungscode stimmt nicht oder ist abgelaufen. "
-                                   "Einen neuen erzeugst du auf dem Server mit: hatchtower setup-token", "")
+                                   "Einen neuen erzeugst du auf dem Server mit: hatchtower setup-token", "", token, True)
     try:
         info = await run_import(await read_upload(file), passphrase)
     except transfer.TransferError as exc:
         throttle.record_failure(ip)
-        return owner_step(request, str(exc), "")
+        return owner_step(request, str(exc), "", token, True)
     setup.clear_setup_token()
     audit.record("transfer.import", ip=ip, detail=info)
     return back("/login", i18n.t("Import abgeschlossen: {users} Benutzer, {groups} Gruppen, {schedules} Zeitpläne. "

@@ -12,17 +12,17 @@
   </div>
   <div class="check-box level-warning" data-console-hint="java" hidden>
     <p><strong>{{ _("Falsche Java-Version.") }}</strong> {{ _("Diese Spielversion braucht eine andere Java-Version") }} <span data-hint-n></span>.
-      {{ _("Stell unter Panel-Einstellungen → Startparameter das Docker-Image auf diese Java-Version um und starte neu.") }}</p>
-    {% if server.can_admin %}<a class="btn btn-ghost btn-sm" href="/servers/{{ server.identifier }}/admin#start">{{ _("Zu den Startparametern") }}</a>{% endif %}
+      {{ _("Stell unter Einstellungen → Startparameter das Docker-Image auf diese Java-Version um und starte neu.") }}</p>
+    {% if server.can_admin %}<a class="btn btn-ghost btn-sm" href="/servers/{{ server.identifier }}/settings#start">{{ _("Zu den Startparametern") }}</a>{% endif %}
   </div>
   <div class="check-box level-warning" data-console-hint="port" hidden>
-    <p><strong>{{ _("Der Port ist schon belegt.") }}</strong> {{ _("Ein anderes Programm oder ein zweiter Server nutzt denselben Port. Gib dem Server unter Panel-Einstellungen → Ports einen freien Port oder stoppe den anderen Server.") }}</p>
+    <p><strong>{{ _("Der Port ist schon belegt.") }}</strong> {{ _("Ein anderes Programm oder ein zweiter Server nutzt denselben Port. Gib dem Server unter Einstellungen → Ports einen freien Port oder stoppe den anderen Server.") }}</p>
   </div>
   <div class="check-box level-warning" data-console-hint="memory" hidden>
-    <p><strong>{{ _("Zu wenig Arbeitsspeicher.") }}</strong> {{ _("Der Server ist am RAM-Limit gescheitert. Erhöhe unter Panel-Einstellungen → Ressourcen den RAM, nimm weniger Mods/Plugins oder eine kleinere Welt.") }}</p>
+    <p><strong>{{ _("Zu wenig Arbeitsspeicher.") }}</strong> {{ _("Der Server ist am RAM-Limit gescheitert. Erhöhe unter Einstellungen → Ressourcen den RAM, nimm weniger Mods/Plugins oder eine kleinere Welt.") }}</p>
   </div>
   <div class="check-box level-warning" data-console-hint="disk" hidden>
-    <p><strong>{{ _("Der Speicherplatz ist voll.") }}</strong> {{ _("Lösche alte Backups oder Logs im Dateimanager oder erhöhe unter Panel-Einstellungen → Ressourcen den Speicher.") }}</p>
+    <p><strong>{{ _("Der Speicherplatz ist voll.") }}</strong> {{ _("Lösche alte Backups oder Logs im Dateimanager oder erhöhe unter Einstellungen → Ressourcen den Speicher.") }}</p>
   </div>
   <div class="check-box level-warning" data-console-hint="steam" hidden>
     <p><strong>{{ _("Der Download über Steam ist fehlgeschlagen.") }}</strong> {{ _("Meist ist der Speicherplatz zu knapp oder Steam hatte gerade eine Störung. Prüfe den Speicher und installiere den Server neu.") }}</p>

@@ -222,7 +222,7 @@ def test_server_route_ohne_recht_verweigert(world, route):
         grants = {"srv-b": ALL}
         what = "server.view"
     else:
-        grants = {"srv-a": ALL - dependents(route.perm)}
+        grants = {"srv-a": ALL - dependents(route.perm) - (dependents(route.also) if route.also else set())}
         what = route.perm
     uid = world.user("fast-alles", grants=grants)
     before = world.snapshot()

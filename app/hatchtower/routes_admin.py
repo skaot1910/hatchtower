@@ -163,12 +163,13 @@ def clean_text(value: str, limit: int) -> str:
     return " ".join(str(value).split())[:limit]
 
 
-# -- Admin key (System → Panel and setup wizard) ----------------------------------------------
+# -- Admin key (System → Panel; the setup wizard uses the check) -------------------------------
 
-async def test_admin_key(key: str) -> list[dict]:
+async def test_admin_key(key: str, **connection) -> list[dict]:
+    """Which rights the key has. connection: panel and address of a setup that is not stored yet."""
     # The check only sends requests that change nothing (empty bodies, answered with 422), so it also runs
-    # while Hatchtower is still read-only – in the setup wizard the mode is chosen only after this step.
-    temp = dataclasses.replace(settings, admin_key=key, manager_mode="read-write")
+    # while Hatchtower is read-only.
+    temp = dataclasses.replace(settings, admin_key=key, manager_mode="read-write", **connection)
     c = main.make_client(temp)
     try:
         return await c.admin_check()
@@ -177,9 +178,9 @@ async def test_admin_key(key: str) -> list[dict]:
 
 
 def admin_back(target: str, message: str, error: bool = False) -> RedirectResponse:
-    if not target.startswith(("/setup", "/admin/connection")):
+    if not target.startswith("/admin/connection"):
         target = "/admin/connection"
-    return back(target + ("#admin-key" if target.startswith("/admin/connection") else ""), message, error)
+    return back(target + "#admin-key", message, error)
 
 
 def admin_fail(target: str, message: str) -> RedirectResponse:
@@ -224,8 +225,6 @@ async def admin_key_save(request: Request, admin_key: str = Form(""), next: str 
     setup.save_values({"admin_key": key}, vault, owner.id)
     settings.admin_key = key
     client().forget_admin_cache()
-    if next.startswith("/setup"):
-        return back("/setup?step=options", "Admin-Key gespeichert. Die Server-Administration ist eingeschaltet.")
     return admin_back(next, "Admin-Key gespeichert. Die Server-Administration ist eingeschaltet.")
 
 
@@ -251,7 +250,7 @@ def admin_key_context() -> dict:
 # -- Server: panel settings ---------------------------------------------------------------------
 
 def admin_page_target(ident: str, anchor: str = "") -> str:
-    return f"/servers/{ident}/admin" + (f"#{anchor}" if anchor else "")
+    return f"/servers/{ident}/settings" + (f"#{anchor}" if anchor else "")
 
 
 async def load_admin_server(request: Request, user, ident: str):
@@ -268,25 +267,29 @@ async def load_admin_server(request: Request, user, ident: str):
         return server, None, str(exc)
 
 
-@app.get("/servers/{ident}/admin", response_class=HTMLResponse)
+@app.get("/servers/{ident}/admin")
 async def server_admin(request: Request, ident: str, egg: str = ""):
-    """Panel settings of a server (right "admin.view"). Every section is shown; sections without the matching
-    right, without the admin key or in read-only mode stay locked."""
+    """Former page of the panel settings: they are part of the settings page now (browsers keep the #section)."""
     user = current_user(request)
-    server = get_server_or_deny(request, user, ident)
+    get_server_or_deny(request, user, ident)
     require(request, user, ident, "admin.view")
+    return RedirectResponse(admin_page_target(ident) + (f"?egg={quote(egg)}" if egg else ""), status_code=303)
+
+
+async def panel_settings(user, ident: str, egg: str) -> dict:
+    """The panel's part of a server's settings (right "admin.view"). Without the admin key there is nothing to show;
+    sections without the matching right or in read-only mode stay locked."""
     rights = {key: may(user, ident, key) for key in ("admin.details", "admin.build", "admin.startup",
                                                       "admin.reinstall")}
-    reason = unavailable()
     srv = egg_info = None
     users, eggs, free = [], [], []
     error = ""
-    if settings.admin_key:
+    ref = server_ref(ident)
+    if settings.admin_key and ref is not None:
         c = client()
         try:
-            ref = server_ref(ident)
-            if ref is None:
-                deny(request, user, "server.view", ident)
+            if app.state.monitor.down_since:          # do not make the whole page wait for a panel that is down
+                raise PteroError(i18n.t("nicht erreichbar"))
             srv = await c.admin_server(ref)
             if user.is_owner:
                 users = await c.admin_users()
@@ -304,9 +307,8 @@ async def server_admin(request: Request, ident: str, egg: str = ""):
         current = {v["env"]: v["value"] for v in srv["variables"]}
         variables = [{**v, "value": current.get(v["env"], v["default"]) if not egg_change else v["default"]}
                      for v in egg_info["variables"]]
-    return render(request, "server_admin.html", server=server, srv=srv, rights=rights, reason=reason, error=error,
-                  users=users, eggs=eggs, egg_info=egg_info, egg_change=egg_change, variables=variables,
-                  free=free[:500], c=client())
+    return {"srv": srv, "rights": rights, "reason": unavailable(), "panel_error": error, "users": users, "eggs": eggs,
+            "egg_info": egg_info, "egg_change": egg_change, "variables": variables, "free": free[:500], "c": client()}
 
 
 async def admin_server_for(request: Request, user, ident: str, perm: str | None) -> tuple[dict, str]:

@@ -145,11 +145,11 @@ Grundregeln:
 | POST | `/servers/{ident}/files/move` | `sftp.rename` | Formular | schreibt | Dateien und Ordner in einen anderen Ordner verschieben |
 | POST | `/servers/{ident}/savegame` | `backups.manage` | Formular | liest | Spielstand-Download einrichten (Direktdownload-Job dieses Servers anlegen oder öffnen) |
 | POST | `/servers/{ident}/files/backup` | `backups.manage` | Formular | liest | Auswahl zu einem Backup-Job hinzufügen |
-| GET | `/servers/{ident}/settings` | `server.manage` | – | liest | Serverangaben in Hatchtower |
+| GET | `/servers/{ident}/settings` | `server.manage` oder `admin.view` | – | liest | Einstellungen: Anzeige in Hatchtower und Einstellungen im Panel (jeweils nur mit dem Recht) |
 | POST | `/servers/{ident}/settings` | `server.manage` | Formular | liest | Serverangaben speichern |
 | POST | `/servers/{ident}/logo` | `server.manage` | Formular | liest | Serverlogo hochladen |
 | POST | `/servers/{ident}/logo/delete` | `server.manage` | Formular | liest | Serverlogo entfernen |
-| GET | `/servers/{ident}/admin` | `admin.view` | – | liest | Panel-Einstellungen (Ändern nur mit Admin-Key und dem jeweiligen Recht) |
+| GET | `/servers/{ident}/admin` | `admin.view` | – | liest | Frühere Seite der Panel-Einstellungen: leitet auf die Einstellungen um |
 | POST | `/servers/{ident}/admin/details` | `admin.details` | Formular | schreibt | Name und Beschreibung im Panel ändern |
 | POST | `/servers/{ident}/admin/build` | `admin.build` | Formular | schreibt | RAM, CPU, Speicher und Limits im Panel ändern |
 | POST | `/servers/{ident}/admin/ports` | `admin.build` | Formular | schreibt | Ports des Servers ändern (hinzufügen, entfernen, Hauptport) |
@@ -213,7 +213,8 @@ Grundregeln:
 | POST | `/servers/{ident}/admin/suspend` | Formular | Server im Panel sperren oder entsperren (nur Owner) |
 | POST | `/servers/{ident}/admin/delete` | Formular | Server im Panel löschen (nur Owner, Name zur Bestätigung) |
 | GET | `/setup` | – | Einrichtungsassistent (vor dem ersten Konto öffentlich) |
-| POST | `/setup/legal` | Formular | Assistent: Vorlagen für Impressum/Datenschutz anlegen (bleiben aus) |
+| POST | `/setup/goal` | Formular | Assistent: Zweck (nur ansehen, steuern, auch Server anlegen), setzt den Modus |
+| POST | `/setup/friends` | Formular | Assistent: Adresse und Ansicht für Freunde |
 | GET | `/admin/connection` | – | System → Panel: Verbindung zum Panel (Pterodactyl, Pelican, Calagopus) |
 | GET | `/admin/connection/wizard` | – | Verbindung reparieren / anderes Panel: Assistent mit frischem Entwurf |
 | POST | `/admin/connection/check` | Formular | Assistent: Eingaben in den Entwurf und prüfen (nur lesend, speichert nichts) |
@@ -239,7 +240,7 @@ Grundregeln:
 | GET | `/admin/ports` | – | System → Panel: Ports der Nodes |
 | POST | `/admin/ports` | Formular | Ports auf einem Node anlegen |
 | POST | `/admin/ports/delete` | Formular | Freie Ports eines Nodes löschen |
-| POST | `/admin/connection/options` | Formular | Modus (im Assistenten auch öffentliche Adresse, Proxy, Zeitzone) |
+| POST | `/admin/connection/options` | Formular | System → Panel: Modus |
 | GET | `/admin/users` | – | Benutzerliste |
 | GET | `/admin/users/new` | – | Benutzer → Einladungen: einladen und direkt anlegen |
 | POST | `/admin/users` | Formular | Benutzer anlegen |

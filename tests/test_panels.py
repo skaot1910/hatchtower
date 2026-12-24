@@ -174,7 +174,7 @@ def test_assistent_calagopus_ein_key(world, monkeypatch):
     c = world.client(world.ids["olga"])
     r = c.post("/admin/connection/panel", data={"csrf": c.csrf, "panel_type": "calagopus", "panel_url": "http://cg.test:8000",
                                                  "app_key": "abcd_" + "y" * 43, "next": "/setup?step=panel"})
-    assert r.status_code == 303 and "step=nodes" in r.headers["location"]
+    assert r.status_code == 303 and "step=review" in r.headers["location"]
     saved = _saved()
     assert saved[DB_KEYS["panel_type"]] == "calagopus"
     assert main.vault.decrypt(saved[DB_KEYS["client_key"]]) == "abcd_" + "y" * 43   # gleicher Key für beides
@@ -196,7 +196,7 @@ def test_client_key_schritt_entfaellt_bei_calagopus(world, monkeypatch):
     monkeypatch.setattr(main.settings, "panel_type", "calagopus")
     c = world.client(world.ids["olga"])
     r = c.post("/admin/connection/client", data={"csrf": c.csrf, "client_key": "x" * 48, "next": "/setup?step=client"})
-    assert r.status_code == 303 and "step=nodes" in r.headers["location"]
+    assert r.status_code == 303 and "step=review" in r.headers["location"]
     assert DB_KEYS["client_key"] not in _saved() or _saved()[DB_KEYS["client_key"]] == ""
     page = c.get("/admin/connection")
     assert page.status_code == 200 and "Client-API-Key" not in page.text

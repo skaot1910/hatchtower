@@ -25,8 +25,7 @@
         {% if savegame.job %}<a class="chip chip-ghost" href="/admin/backups/jobs/{{ savegame.job.id }}?server={{ server.identifier }}#dateien">{{ _("Spielstand-Download einrichten") if not savegame.ready else _("Spielstand-Download bearbeiten") }}</a>
         {% else %}<form method="post" action="/servers/{{ server.identifier }}/savegame" class="inline-chip"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="chip chip-ghost" type="submit" title="{{ _("Legt einen Direktdownload für den Spielstand dieses Servers an. Danach wählst du den Ordner aus, und Spieler mit dem Recht „Direktdownload“ sehen hier den Knopf „Spielstand herunterladen“.") }}">{{ _("Spielstand-Download einrichten") }}</button></form>{% endif %}
       {% endif %}
-      {% if simple_view and server.can_manage %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/settings">{{ _("Verwalten") }}</a>{% endif %}
-      {% if simple_view and server.can_admin %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/admin">{{ _("Panel-Einstellungen") }}</a>{% endif %}
+      {% if simple_view and (server.can_manage or server.can_admin) %}<a class="chip chip-ghost" href="/servers/{{ server.identifier }}/settings">{{ _("Einstellungen") }}</a>{% endif %}
       {% if not view_locked %}{{ c.scope_toggle(simple_view, "/servers/" ~ server.identifier) }}{% endif %}
     </div>
   </div>
@@ -43,7 +42,7 @@
 <section class="card install-state is-failed" role="alert">
   <h2 class="card-h">{{ _("Installation fehlgeschlagen") }}</h2>
   <p>{{ _("Das Installationsskript ist mit einem Fehler beendet worden. Die Meldung steht in der Konsole. Häufige Ursachen: zu wenig Speicherplatz, eine Spielversion, die es nicht gibt, oder ein Download-Server, der gerade nicht erreichbar war.") }}</p>
-  {% if server.can_admin %}<a class="btn btn-primary btn-sm" href="/servers/{{ server.identifier }}/admin#verwaltung">{{ _("Einstellungen prüfen und neu installieren") }}</a>{% endif %}
+  {% if server.can_admin %}<a class="btn btn-primary btn-sm" href="/servers/{{ server.identifier }}/settings#verwaltung">{{ _("Einstellungen prüfen und neu installieren") }}</a>{% endif %}
 </section>
 {% endif %}
 
@@ -130,6 +129,7 @@
 <section class="card console-card" id="konsole" data-tab="konsole">
   <div class="console-toolbar">
     <h2 class="card-h">{{ _("Konsole") }}</h2>
+    {% if not simple_view %}{{ st.console_switch(server, "live") }}{% endif %}
     <span class="console-state faint small" id="console-state">{{ _("verbinde …") }}</span>
     <input type="search" id="console-filter" placeholder="{{ _("Im Log suchen") }}" aria-label="{{ _("Im Log suchen") }}">
     <button class="btn btn-ghost btn-sm" id="console-pause" type="button">{{ _("Pause") }}</button>
@@ -150,6 +150,7 @@
 <section class="card" id="log-archiv" data-tab="log-archiv" data-logs="/api/servers/{{ server.identifier }}/logs" data-download="/servers/{{ server.identifier }}/logs.txt">
   <div class="console-toolbar">
     <h2 class="card-h">{{ _("Konsolen-Archiv") }}</h2>
+    {{ st.console_switch(server, "archive") }}
     {% if archive_days %}<span class="faint small">{{ _("Hatchtower schreibt die Konsole mit und behält sie {n} Tage.", n=archive_days) }}</span>{% endif %}
   </div>
   {% if archive_days %}

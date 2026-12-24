@@ -10,8 +10,8 @@ import re
 from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import (audit, db, diagnose, i18n, legal, security, setup)
-from .config import DB_KEYS, format_proxies, parse_proxies
+from . import (audit, db, diagnose, i18n, security, setup)
+from .config import DB_KEYS, parse_proxies
 from .panels import PANELS
 from .ptero import PteroError
 from .views import fmt_dt
@@ -21,10 +21,9 @@ from .main import (VIEW_MODES, app, apply_connection, back, check_csrf, current_
 
 # -- Einrichtung (Assistent) und Verbindung ------------------------------------------
 
-SETUP_STEPS = [("owner", "Konto"), ("panel", "Panel"), ("client", "Client-Key"), ("nodes", "Wings"),
-               ("review", "Prüfen und speichern"), ("admin", "Server-Administration"), ("options", "Optionen"),
-               ("legal", "Rechtliches"), ("done", "Fertig")]
-CONNECTION_STEPS = ("panel", "client", "nodes", "review")
+SETUP_STEPS = [("owner", "Konto"), ("goal", "Zweck"), ("panel", "Panel"), ("client", "Client-Key"),
+               ("review", "Prüfen und speichern"), ("friends", "Für deine Freunde"), ("done", "Fertig")]
+CONNECTION_STEPS = ("panel", "client", "review")
 
 
 def setup_steps(panel=None, repair: bool = False) -> list[tuple[str, str]]:
@@ -61,10 +60,9 @@ def connection_context(step: str | None, draft: dict | None = None) -> dict:
         # without a panel address yet: the address towards the internet, right for most home networks
         "manager_ip": setup.manager_ip_towards(url) if url else next(iter(setup.own_addresses()), None),
         "mode": settings.manager_mode, "public_host": db.get_setting("public_host"),
-        # the wizard recommends something only as long as nothing was chosen; after that it shows what is stored
-        "first_options": not db.get_setting(DB_KEYS["mode"]), "default_view": db.get_setting("default_view") or "full",
-        "trusted_proxies": format_proxies(settings.trusted_proxies), "timezone": settings.timezone,
-        "timezones": setup.timezone_choices(),
+        "goal": setup.goal() or ("create" if settings.admin_key else "control"),
+        # the wizard recommends the simple view only as long as nothing was chosen; after that it shows what is stored
+        "default_view": "simple" if setup.is_open() else db.get_setting("default_view") or "full",
         "nodes": report.nodes if report else [], "report": report, "draft": draft,
         "steps": setup_steps(panel)[1:], "step": step,
     }
@@ -107,9 +105,19 @@ def draft_expired(owner_id: int) -> RedirectResponse:
                                      "Neustart von Hatchtower). Bitte trag sie noch einmal ein, gespeichert wurde nichts.")
 
 
+def next_step(draft: dict | None) -> str:
+    """Where the wizard goes on when no step is named: the first one that is still open."""
+    if draft is None and settings.configured:
+        return "friends"
+    if not setup.goal() and not settings.configured:
+        return "goal"
+    if draft is None or not draft["url"] or not draft["app_key"]:
+        return "panel"
+    return "review" if draft["client_key"] or PANELS[draft["panel_type"]].single_key else "client"
+
+
 @app.get("/setup", response_class=HTMLResponse)
 async def setup_page(request: Request, step: str = ""):
-    from . import routes_admin  # imported here: it imports from this module
     if not setup.users_exist():
         return owner_step(request, None, "")
     user = current_user(request)
@@ -117,25 +125,30 @@ async def setup_page(request: Request, step: str = ""):
         deny(request, user, "setup")
     draft = setup.draft_get(user.id)
     panel = PANELS[draft["panel_type"]] if draft else settings.panel
+    if not step and draft is None and settings.configured and not setup.is_open():
+        return RedirectResponse("/admin/connection", status_code=303)
+    if step == "client" and panel.single_key:
+        step = "review"
     if step not in dict(setup_steps(panel)) or step == "owner":
-        step = ("panel" if not (settings.pterodactyl_url and settings.app_key)
-                else "client" if not settings.client_key else "nodes")
-    if step in CONNECTION_STEPS:
-        if draft is None and step != "panel" and not settings.configured:
+        step = next_step(draft)
+    if step in CONNECTION_STEPS and draft is None:
+        if settings.configured:                # already stored: repairing it starts at System → Panel
+            return RedirectResponse("/setup?step=friends" if setup.is_open() else "/admin/connection", status_code=303)
+        if step != "panel":
             return draft_expired(user.id)
-        draft = draft or setup.draft_start(user.id, settings, vault)
-        panel = PANELS[draft["panel_type"]]
-        if step == "client" and panel.single_key:
-            step = "nodes"
+        draft = setup.draft_start(user.id, settings, vault)
+    if step in ("friends", "done") and not settings.configured:
+        return RedirectResponse("/setup", status_code=303)
     repair = bool(draft and draft["repair"] and step in CONNECTION_STEPS)
     extra: dict = {}
     if step == "review" and draft is not None:
         extra["changes"] = draft_changes(draft)
     if step == "done":
         extra["final"] = await final_report()
-    if step == "admin":
-        extra.update(routes_admin.admin_key_context())
+        setup.set_open(False)
     steps = setup_steps(panel, repair)
+    if settings.configured and draft is None:
+        extra["locked"] = CONNECTION_STEPS     # stored: going back there would mean repairing the connection
     return render(request, "setup.html", conn=connection_context(step, draft if step in CONNECTION_STEPS else None),
                   step=step, steps=steps if repair else steps[1:], repair=repair, error=None, levels=LEVEL_TEXTS,
                   areas=diagnose.AREAS, **extra)
@@ -152,23 +165,21 @@ LEVEL_TEXTS = {
 
 async def final_report() -> dict:
     """Ergebnisbericht am Ende des Assistenten: Prüfung der gespeicherten Verbindung und die gewählten Optionen."""
-    report = None
-    if settings.configured:
-        report = await diagnose.run(settings, diagnose.candidate_from_settings(settings))
-        db.set_setting("connection_last_check", json.dumps(diagnose.summary(report)), None)
+    report = await diagnose.run(settings, diagnose.candidate_from_settings(settings))
+    db.set_setting("connection_last_check", json.dumps(diagnose.summary(report)), None)
     return {
-        "report": report, "servers": (report.facts.get("servers") or report.facts.get("client_servers")) if report else None,
+        "report": report, "servers": report.facts.get("servers") or report.facts.get("client_servers"),
         "mode": settings.manager_mode, "timezone": settings.timezone, "public_host": db.get_setting("public_host"),
-        "trusted_proxies": format_proxies(settings.trusted_proxies),
         "default_view": db.get_setting("default_view") or "full",
-        "legal": [page for page in legal.PAGES if legal.text(page)],
     }
 
 
-def owner_step(request: Request, error: str | None, username: str) -> HTMLResponse:
+def owner_step(request: Request, error: str | None, username: str, setup_token: str = "",
+               importing: bool = False) -> HTMLResponse:
+    """First step. After an error the setup code stays in its field and the part that failed stays open."""
     token = security.prelogin_token(settings.secret_key)
     response = render(request, "setup.html", status=400 if error else 200, step="owner", steps=setup_steps()[1:],
-                      error=error, username=username, prelogin=token)
+                      error=error, username=username, prelogin=token, setup_token=setup_token[:40], importing=importing)
     response.set_cookie(security.PRELOGIN_COOKIE, token, httponly=True, samesite="strict",
                         secure=is_https(request), max_age=1800)
     return response
@@ -182,7 +193,7 @@ async def setup_owner(request: Request, token: str = Form(""), username: str = F
     ip = ip_of(request)
 
     def fail(message: str):
-        return owner_step(request, message, username)
+        return owner_step(request, message, username, token)
 
     if not security.prelogin_valid(settings.secret_key, request.cookies.get(security.PRELOGIN_COOKIE), prelogin):
         return fail("Das Formular ist abgelaufen. Versuch es noch einmal.")
@@ -211,8 +222,45 @@ async def setup_owner(request: Request, token: str = Form(""), username: str = F
         setup.save_values({"timezone": zone}, vault, user_id)
         await apply_connection()
     setup.clear_setup_token()
+    setup.set_open(True)
     audit.record("setup.owner", user_id=user_id, username=username, ip=ip)
-    return login_response(request, user_id, username, "/setup?step=panel")
+    return login_response(request, user_id, username, "/setup?step=goal")
+
+
+@app.post("/setup/goal")
+async def setup_goal(request: Request, goal: str = Form("")):
+    """What Hatchtower is for: decides the mode and which rights the panel's key needs."""
+    owner = require_owner(request)
+    await check_csrf(request)
+    if goal not in setup.GOALS:
+        return fail("/setup?step=goal", "Bitte wähle eine der drei Möglichkeiten.")
+    old_mode, mode = settings.manager_mode, "read-only" if goal == "view" else "read-write"
+    db.set_setting(setup.GOAL_KEY, goal, owner.id)
+    setup.save_values({"mode": mode}, vault, owner.id)
+    await apply_connection()
+    draft = setup.draft_get(owner.id)
+    if draft is not None:
+        draft["checked_version"] = -1          # the key's rights are checked for this goal again
+    audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                 detail={"ziel": goal, "modus": [old_mode, mode]})
+    return RedirectResponse("/setup?step=friends" if settings.configured else "/setup?step=panel", status_code=303)
+
+
+@app.post("/setup/friends")
+async def setup_friends(request: Request, public_host: str = Form(""), default_view: str = Form("")):
+    """Last question of the wizard (optional): address and view for the people who play."""
+    owner = require_owner(request)
+    await check_csrf(request)
+    host, problem = clean_public_host(public_host)
+    if problem:
+        return fail("/setup?step=friends", problem)
+    db.set_setting("public_host", host, owner.id)
+    if default_view in VIEW_MODES:
+        db.set_setting("default_view", default_view, owner.id)
+    setup.set_open(False)
+    audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                 detail={"public_host": host, "standard_ansicht": default_view})
+    return RedirectResponse("/setup?step=done", status_code=303)
 
 
 def parse_overrides(form) -> tuple[dict, str | None]:
@@ -227,10 +275,33 @@ def parse_overrides(form) -> tuple[dict, str | None]:
     return overrides, None
 
 
+async def check_create_rights(draft: dict, report: diagnose.Report) -> bool:
+    """Is one key enough for reading and for creating servers? Adds the result to the report. The check sends only
+    requests that change nothing. While repairing, only if the stored application key serves as admin key already."""
+    from . import routes_admin  # imported here: it imports from this module
+    wanted = settings.admin_key and settings.admin_key == settings.app_key if draft["repair"] else setup.goal() == "create"
+    if not wanted or not draft["app_key"] or report.has_errors("panel", "app"):
+        return False
+    cand = setup.draft_candidate(draft, vault)
+    try:
+        results = await routes_admin.test_admin_key(cand.app_key, panel_type=cand.panel.key, pterodactyl_url=cand.url)
+        missing = [r["need"] for r in results if r["ok"] is False]
+        detail = i18n.Msg("Es fehlen: {rechte}", rechte=", ".join(missing)) if missing else ""
+    except PteroError as exc:
+        missing, detail = ["?"], setup.explain(exc, "API-Key", cand.panel.name)
+    if missing:
+        report.add("app", diagnose.WARNING, i18n.Msg("Mit diesem Key lassen sich noch keine Server anlegen."), detail,
+                   i18n.Msg("Alles andere funktioniert trotzdem. Einen passenden Key kannst du auch später hinterlegen."),
+                   [i18n.Msg("Im Panel einen neuen Key mit den Rechten aus der Anleitung erstellen und hier eintragen.")])
+    else:
+        report.add("app", diagnose.OK, i18n.Msg("Mit diesem Key lassen sich auch Server anlegen."))
+    return not missing
+
+
 @app.post("/admin/connection/check")
 async def connection_check(request: Request, step: str = Form("review"), panel_type: str = Form(""),
                            panel_url: str = Form(""), app_key: str = Form(""), client_key: str = Form("")):
-    """Assistent: Eingaben in den Entwurf übernehmen und alles prüfen (nur lesend). Speichert nichts in der
+    """Assistent: Eingaben in den Entwurf übernehmen und alles prüfen (ohne Änderung). Speichert nichts in der
     Datenbank und ändert nichts am Panel. Keys stehen nur im Formular, nie in der Weiterleitung."""
     owner = require_owner(request)
     await check_csrf(request)
@@ -246,10 +317,10 @@ async def connection_check(request: Request, step: str = Form("review"), panel_t
         values = {"panel_type": panel.key, "url": setup.tidy_url(panel_url), "app_key": app_key.strip()}
     elif step == "client":
         values = {"client_key": client_key.strip()}
-    elif step == "nodes":
+    elif step == "nodes":                      # part of the review: other addresses for Wings
         overrides, problem = parse_overrides(await request.form())
         if problem:
-            return fail("/setup?step=nodes", problem)
+            return fail("/setup?step=review#wings", problem)
         values = {"node_overrides": overrides}
     else:
         step = "review"
@@ -267,6 +338,7 @@ async def connection_check(request: Request, step: str = Form("review"), panel_t
             i18n.Msg("Die neue Adresse zeigt auf einen anderen Server (oder nicht mehr auf https). Bitte die Keys "
                      "neu eintragen."),
             i18n.Msg("Schutz davor, gespeicherte Keys an eine fremde Adresse zu schicken.")))
+    draft["can_create"] = await check_create_rights(draft, report)
     draft["report"], draft["checked_version"] = report, draft["version"]
     audit.record("connection.check", result="ok" if report.errors == 0 else "error", user_id=owner.id,
                  username=owner.username, ip=ip_of(request),
@@ -275,9 +347,12 @@ async def connection_check(request: Request, step: str = Form("review"), panel_t
                          "keys_verworfen": dropped or None})
     single = PANELS[draft["panel_type"]].single_key
     if step == "panel":
-        target = "panel" if report.has_errors("panel", "app") else ("nodes" if single else "client")
+        # without the rights to create servers stay here once, too: the key can be replaced or kept
+        stay = (report.has_errors("panel", "app")
+                or not draft["repair"] and setup.goal() == "create" and not draft["can_create"])
+        target = "panel" if stay else "review" if single else "client"
     elif step == "client":
-        target = "panel" if report.has_errors("panel", "app") else "client" if report.has_errors("client") else "nodes"
+        target = "panel" if report.has_errors("panel", "app") else "client" if report.has_errors("client") else "review"
     else:
         target = "review"
     return RedirectResponse(f"/setup?step={target}", status_code=303)
@@ -310,6 +385,8 @@ async def connection_save(request: Request, confirm: str = Form("")):
                                                or not setup.same_origin_for_keys(settings.pterodactyl_url, url))
     if drop_admin:
         values["admin_key"] = ""
+    if draft["can_create"] and (drop_admin or settings.admin_key in ("", settings.app_key)):
+        values["admin_key"] = cand.app_key     # checked: one key for reading and for creating servers
     setup.save_values(values, vault, owner.id)
     db.set_setting("connection_last_check", json.dumps(diagnose.summary(report)), owner.id)
     await apply_connection()
@@ -317,14 +394,14 @@ async def connection_save(request: Request, confirm: str = Form("")):
         "panel": f"{cand.panel.name} {url}", "panel_gewechselt": switched or None,
         "app_key": "neu" if app_new else "unverändert",
         "client_key": None if cand.panel.single_key else ("neu" if client_new else "unverändert"),
-        "admin_key": "entfernt (anderes Panel)" if drop_admin else None,
+        "admin_key": "entfernt (anderes Panel)" if values.get("admin_key") == "" else "neu" if "admin_key" in values else None,
         "wings_adressen": cand.node_overrides or "keine Abweichung", "warnungen": report.warnings,
         "bestaetigt": True})
     repair = draft["repair"]
     setup.draft_clear(owner.id)
     if repair:
         return back("/admin/connection", "Verbindung gespeichert.")
-    return back("/setup?step=admin", "Verbindung gespeichert.")
+    return back("/setup?step=friends", "Verbindung gespeichert.")
 
 
 @app.post("/admin/connection/discard")
@@ -393,7 +470,7 @@ async def connection_panel(request: Request, panel_url: str = Form(""), panel_ty
     await apply_connection()
     audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"panel": f"{panel.name} {url}", "app_key": "neu" if app_key.strip() else "unverändert"})
-    return connection_back(next.replace("step=panel", "step=nodes" if panel.single_key else "step=client"),
+    return connection_back(next.replace("step=panel", "step=review" if panel.single_key else "step=client"),
                            i18n.t("Verbunden: {nodes} Node(s), {servers} Server gefunden", nodes=len(result["nodes"]), servers=result["servers"]))
 
 
@@ -402,7 +479,7 @@ async def connection_client(request: Request, client_key: str = Form(""), next: 
     owner = require_owner(request)
     await check_csrf(request)
     if settings.panel.single_key:
-        return connection_back(next.replace("step=client", "step=nodes"),
+        return connection_back(next.replace("step=client", "step=review"),
                                i18n.t("{panel} braucht nur einen API-Key, der ist schon gespeichert"))
     key = client_key.strip() or settings.client_key
     if not key:
@@ -424,7 +501,7 @@ async def connection_client(request: Request, client_key: str = Form(""), next: 
     await apply_connection()
     audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"client_key": "neu" if client_key.strip() else "unverändert", "server_sichtbar": count})
-    return connection_back(next.replace("step=client", "step=nodes"), i18n.t("Client-Key funktioniert: {count} Server sichtbar", count=count))
+    return connection_back(next.replace("step=client", "step=review"), i18n.t("Client-Key funktioniert: {count} Server sichtbar", count=count))
 
 
 @app.post("/admin/connection/nodes")
@@ -438,65 +515,20 @@ async def connection_nodes(request: Request, next: str = Form("/admin/connection
     await apply_connection()
     audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
                  detail={"wings_adressen": overrides or "keine Abweichung"})
-    return connection_back(next.replace("step=nodes", "step=options"), "Wings-Einstellungen gespeichert")
+    return connection_back(next, "Wings-Einstellungen gespeichert")
 
 
 @app.post("/admin/connection/options")
-async def connection_options(request: Request, mode: str = Form("read-only"), public_host: str | None = Form(None),
-                             trusted_proxies: str | None = Form(None), timezone_: str | None = Form(None, alias="timezone"),
-                             default_view: str | None = Form(None), next: str = Form("/admin/connection")):
-    """Modus und, im Assistenten, auch öffentliche Adresse, Reverse-Proxy, Zeitzone und Standardansicht.
-    Auf der Panel-Seite kommt nur der Modus; fehlende Felder bleiben unverändert."""
+async def connection_options(request: Request, mode: str = Form("read-only")):
+    """System → Panel: the mode. The wizard sets it with the question what Hatchtower is for."""
     owner = require_owner(request)
     await check_csrf(request)
-    values: dict = {"mode": "read-write" if mode == "read-write" else "read-only"}
-    detail: dict = {"modus": [settings.manager_mode, values["mode"]]}
-    if trusted_proxies is not None:
-        problem = proxies_problem(trusted_proxies)
-        if problem:
-            return connection_fail(next, problem)
-        values["trusted_proxies"] = detail["proxy"] = trusted_proxies.strip()
-    if timezone_ is not None:
-        if not setup.valid_timezone(timezone_.strip()):
-            return connection_fail(next, "Bitte eine Zeitzone aus der Liste wählen")
-        values["timezone"] = detail["zeitzone"] = timezone_.strip()
-    host = None
-    if public_host is not None:
-        host, problem = clean_public_host(public_host)
-        if problem:
-            return connection_fail(next, problem)
-        detail["public_host"] = host
-    setup.save_values(values, vault, owner.id)
-    if host is not None:
-        db.set_setting("public_host", host, owner.id)
-    if default_view in VIEW_MODES:
-        db.set_setting("default_view", default_view, owner.id)
-        detail["standard_ansicht"] = default_view
+    old, new = settings.manager_mode, "read-write" if mode == "read-write" else "read-only"
+    setup.save_values({"mode": new}, vault, owner.id)
     await apply_connection()
-    audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request), detail=detail)
-    if next.startswith("/setup"):
-        return back("/setup?step=legal", "Optionen gespeichert")
-    return connection_back(next, "Modus gespeichert")
-
-
-@app.post("/setup/legal")
-async def setup_legal(request: Request, sprache: str = Form("")):
-    """Letzter Schritt des Assistenten (optional): Vorlagen für Impressum und Datenschutzerklärung übernehmen.
-    Die Seiten bleiben ausgeschaltet, bis der Owner die Angaben ergänzt und sie unter Rechtliches einschaltet."""
-    owner = require_owner(request)
-    await check_csrf(request)
-    form = await request.form()
-    lang = sprache if sprache in i18n.LANGUAGES else i18n.current()
-    chosen = [page for page in legal.PAGES if form.get(f"page__{page}")]
-    for page in chosen:
-        if not legal.text(page):                 # vorhandene Texte nie überschreiben
-            db.set_setting(legal.PAGES[page] + "_text", legal.template(page, lang), owner.id)
-    if not chosen:
-        return back("/setup?step=done", "Einrichtung abgeschlossen. Willkommen bei Hatchtower!")
-    audit.record("settings.legal", user_id=owner.id, username=owner.username, ip=ip_of(request),
-                 detail={"vorlage": chosen, "sprache": lang})
-    return back("/setup?step=done", "Einrichtung abgeschlossen. Ergänze die Vorlagen unter Community → Rechtliches "
-                                    "und schalte sie ein.")
+    audit.record("connection.update", user_id=owner.id, username=owner.username, ip=ip_of(request),
+                 detail={"modus": [old, new]})
+    return back("/admin/connection", "Modus gespeichert")
 
 
 def proxies_problem(value: str) -> str | None:

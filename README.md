@@ -197,16 +197,13 @@ At the end the installer shows the **address** (`http://<ip>:8000/setup`) and a 
 Open the address from the installer. A wizard guides you through:
 
 1. **Owner account** – setup code, username and password (at least 15 characters)
-2. **Panel** – type, address and API key(s); the wizard shows where to find them, step by step for each panel
-3. **Wings** – nodes are found and checked automatically
-4. **Check and save** – everything is tested without changing anything on your panel
-5. **Server administration** (optional) – asks whether you also want to create servers; then add the admin key
-6. **Options** – mode, player address, time zone, default view
-7. **Legal pages** (optional) – templates for imprint and privacy policy
+2. **Purpose** – only look on, control servers (recommended) or create new servers, too
+3. **Panel** and 4. **Client key** – address and API keys, with instructions and a link to the right page of your panel
+5. **Check and save** – everything is tested without changing anything on your panel
+6. **For your friends** (optional) – address to connect to, and the simple or full view
+7. **Done** – with the next step
 
-> **Mode:** "Read and control" is recommended and preselected: start/stop, files and creating servers need it.
-> "Read only" changes nothing in the panel – good for trying it out. Change it any time under
-> **System → Panel → Mode**.
+Interrupted? The overview offers **Continue setup**. Everything can be changed later, the mode under **System → Panel**.
 
 <img src="docs/screenshots/connection-wizard.png" alt="The connection wizard explains how to get the API key" width="80%">
 

@@ -41,7 +41,7 @@
   <h3 class="check-area">{{ _(label) }}</h3>
   <ul class="check-list">
     {% for c in items if show_ok or c.level != 'ok' %}
-    {{ item(c, levels, ('/setup?step=' ~ ('nodes' if key == 'wings' else ('panel' if key in ('panel', 'app') else key))) if links else None) }}
+    {{ item(c, levels, ('/setup?step=' ~ ('review#wings' if key == 'wings' else ('panel' if key in ('panel', 'app') else key))) if links else None) }}
     {% endfor %}
   </ul>
   {% endif %}

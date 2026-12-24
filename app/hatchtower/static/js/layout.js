@@ -163,14 +163,14 @@
     links.forEach(function (a) { keys.push(a.dataset.tabLink); });
     function keyFor(hash) {
       var id = (hash || "").replace(/^#/, "");
-      if (keys.indexOf(id) >= 0) return id;
+      if (keys.indexOf(id) >= 0 || id && document.querySelector('[data-tab="' + CSS.escape(id) + '"]')) return id;
       var el = id && document.getElementById(id);
       var panel = el && el.closest("[data-tab]");
       return panel ? panel.dataset.tab : keys[0];
     }
     function show(key) {
       links.forEach(function (a) {
-        var on = a.dataset.tabLink === key;
+        var on = a.dataset.tabLink === key || key === "log-archiv" && a.dataset.tabLink === "konsole";
         a.classList.toggle("active", on);
         if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
       });
@@ -190,6 +190,31 @@
     window.addEventListener("hashchange", function () { show(keyFor(location.hash)); });
     nav.hidden = false;
     show(keyFor(location.hash));
+  }
+
+  // ---- Tab bars scroll sideways on phones: start with the current tab in view -------------
+  function startSubnav() {
+    document.querySelectorAll(".subnav").forEach(function (nav) {
+      var tab = nav.querySelector(".active");
+      if (tab && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+    });
+  }
+
+  // ---- Folded sections (<details id>) open when a link leads to them ----------------------
+  function startFolds() {
+    function open() {
+      var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+      var fold = el && el.closest("details");
+      if (!fold) return;
+      for (var box = fold; box; box = box.parentNode.closest("details")) box.open = true;
+      el.scrollIntoView();
+    }
+    window.addEventListener("hashchange", open);
+    document.addEventListener("click", function (ev) {        // the same link twice changes no hash
+      var a = ev.target.closest('a[href^="#"]');
+      if (a && a.hash === location.hash) open();
+    });
+    open();
   }
 
   // ---- Server page: the "Spieler" tab reloads itself while it is visible ------------------
@@ -342,5 +367,5 @@
   }
 
 
-  H.startBrowserTimezone = startBrowserTimezone; H.startFormMemory = startFormMemory; H.startGlossary = startGlossary; H.checkDesktopMode = checkDesktopMode; H.startMenu = startMenu; H.startServerTabs = startServerTabs; H.startPresenceTab = startPresenceTab; H.startThemeSwitch = startThemeSwitch; H.startAccountMenu = startAccountMenu; H.startViewToggle = startViewToggle; H.startAnnouncements = startAnnouncements; H.startTopbarHeight = startTopbarHeight; H.startCopyFields = startCopyFields; H.startServiceWorker = startServiceWorker; H.startStandaloneLoginFix = startStandaloneLoginFix;
+  H.startBrowserTimezone = startBrowserTimezone; H.startFormMemory = startFormMemory; H.startGlossary = startGlossary; H.checkDesktopMode = checkDesktopMode; H.startMenu = startMenu; H.startServerTabs = startServerTabs; H.startFolds = startFolds; H.startSubnav = startSubnav; H.startPresenceTab = startPresenceTab; H.startThemeSwitch = startThemeSwitch; H.startAccountMenu = startAccountMenu; H.startViewToggle = startViewToggle; H.startAnnouncements = startAnnouncements; H.startTopbarHeight = startTopbarHeight; H.startCopyFields = startCopyFields; H.startServiceWorker = startServiceWorker; H.startStandaloneLoginFix = startStandaloneLoginFix;
 })(window.Hatchtower);

@@ -200,16 +200,14 @@ Am Ende zeigt das Skript die **Adresse** (`http://<ip>:8000/setup`) und einen **
 Die Adresse aus dem Skript öffnen. Ein Assistent führt durch:
 
 1. **Owner-Konto** – Einrichtungscode, Benutzername und Passwort (mind. 15 Zeichen)
-2. **Panel** – Typ, Adresse und API-Key(s); der Assistent zeigt Schritt für Schritt, wo du sie im jeweiligen Panel findest
-3. **Wings** – Nodes werden selbst gefunden und geprüft
-4. **Prüfen und speichern** – alles wird getestet, ohne etwas am Panel zu ändern
-5. **Server-Administration** (optional) – fragt, ob du auch Server anlegen willst; dann den Admin-Key hinterlegen
-6. **Optionen** – Modus, Adresse für Spieler, Zeitzone, Standardansicht
-7. **Rechtliches** (optional) – Vorlagen für Impressum und Datenschutzerklärung
+2. **Zweck** – nur ansehen, Server steuern (empfohlen) oder auch neue Server anlegen
+3. **Panel** und 4. **Client-Key** – Adresse und API-Keys, mit Anleitung und Link zur passenden Seite in deinem Panel
+5. **Prüfen und speichern** – alles wird getestet, ohne etwas am Panel zu ändern
+6. **Für deine Freunde** (optional) – Adresse zum Verbinden und einfache oder volle Ansicht
+7. **Fertig** – mit dem nächsten Schritt
 
-> **Modus:** „Lesen und steuern“ ist empfohlen und vorausgewählt: Start/Stopp, Dateien und das Anlegen von Servern
-> brauchen es. „Nur lesen“ ändert nichts im Panel – gut zum Ausprobieren. Jederzeit änderbar unter
-> **System → Panel → Modus**.
+Unterbrochen? Auf der Übersicht geht es mit **Einrichtung fortsetzen** weiter. Alles lässt sich später ändern, der
+Modus unter **System → Panel**.
 
 <img src="docs/screenshots/connection-wizard.png" alt="Der Assistent erklärt, wie man den API-Key bekommt" width="80%">
 
