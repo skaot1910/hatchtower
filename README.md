@@ -129,6 +129,9 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/skaot1910/hatchtower/mai
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/skaot1910/hatchtower/main/installer/get.sh)"
 ```
 
+No panel yet? On Proxmox, `bash -c "$(curl -fsSL https://raw.githubusercontent.com/skaot1910/hatchtower/main/proxmox/pelican.sh)"` sets up Pelican,
+Wings and Hatchtower together for your home network.
+
 At the end you get the **address** (`http://<ip>:8000/setup`) and a **setup code**. It is valid for 24 hours, `hatchtower
 setup-token` creates a new one.
 
